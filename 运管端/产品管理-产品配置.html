@@ -114,6 +114,7 @@
 .display-age-separator{height:34px;line-height:34px}
 .display-age-tip{font-size:12px;color:#929daf;line-height:19px;margin-top:8px}
 .display-ungrouped{padding-bottom:10px}
+.display-region-options{display:flex;align-items:center;gap:26px;flex-wrap:wrap;min-height:34px}
 @media(max-width:1180px){.display-numeric{width:104px}}
 
 /* 核心保障：按已配置方案完整展示保障内容，表格随列数横向滚动 */
@@ -185,6 +186,8 @@
     {name:'财产及责任保障',tags:['随身财产损失','个人责任','第三者责任']},
     {name:'出行保障特征',tags:['全年多次往返','境外长期停留','申根签证']}
   ];
+  // 出行地区选项来自数据字典（当前原型使用以下演示值）
+  const TRAVEL_REGION_DICTIONARY=['中国大陆','港澳台地区','国外'];
   const TERM_LABELS=['1 - 8 天','9 - 12 天','13 - 18 天','19 - 23 天','24 - 30 天','31 - 45 天','46 - 60 天','61 - 90 天'];
   const icon={
     check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>',
@@ -228,11 +231,12 @@
   async function putFileBlob(id,blob){agreementBlobCache.set(id,blob);try{const db=await agreementOpenFileDb();return await new Promise((resolve,reject)=>{const tx=db.transaction('blobs','readwrite');tx.objectStore('blobs').put(blob,id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)})}catch(e){return false}}
   async function getFileBlob(id){if(agreementBlobCache.has(id))return agreementBlobCache.get(id);try{const db=await agreementOpenFileDb();const file=await new Promise((resolve,reject)=>{const tx=db.transaction('blobs','readonly');const r=tx.objectStore('blobs').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});if(file)agreementBlobCache.set(id,file);return file}catch(e){return null}}
   async function removeFileBlob(id){agreementBlobCache.delete(id);try{const db=await agreementOpenFileDb();const tx=db.transaction('blobs','readwrite');tx.objectStore('blobs').delete(id)}catch(e){}}
-  function blankDisplay(){return {image:null,intro:'',tags:[],age:{min:'',unit:'day',max:'',unlimited:false},effective:{type:'',note:''},coverageIds:[],rich:''}}
+  function blankDisplay(){return {image:null,intro:'',tags:[],regions:[],age:{min:'',unit:'day',max:'',unlimited:false},effective:{type:'',note:''},coverageIds:[],rich:''}}
   function normalizeDisplay(raw){const d=blankDisplay();if(!raw||typeof raw!=='object')return d;
     if(raw.image?.id&&raw.image?.name)d.image={id:String(raw.image.id),name:String(raw.image.name),size:Number(raw.image.size)||0};
     d.intro=Array.from(String(raw.intro||'')).slice(0,50).join('');const known=new Set(TAG_DICTIONARY.flatMap(x=>x.tags));
     d.tags=Array.from(new Set(Array.isArray(raw.tags)?raw.tags.filter(x=>typeof x==='string'&&known.has(x)):[])).slice(0,4);
+    d.regions=TRAVEL_REGION_DICTIONARY.filter(x=>Array.isArray(raw.regions)&&raw.regions.includes(x));
     const a=raw.age||{};d.age={min:String(a.min??''),unit:a.unit==='year'?'year':'day',max:a.unlimited?'':String(a.max??''),unlimited:false};
     const e=raw.effective||{};d.effective={type:['today','later'].includes(e.type)?e.type:'',note:String(e.note||'')};
     d.coverageIds=Array.from(new Set(Array.isArray(raw.coverageIds)?raw.coverageIds.map(String):[])).slice(0,3);
@@ -273,7 +277,7 @@
   function toast(message){const item=document.createElement('div');item.className='toast';item.innerHTML=icon.check+'<span>'+escapeHtml(message)+'</span>';$('#toast-stack').append(item);setTimeout(()=>item.remove(),2500)}
   function renderNav(){
     $('#config-nav').innerHTML=CONFIG_GROUPS.map(g=>`<div class="nav-group"><div class="nav-head">${g.label}</div>${g.items.map(item=>{
-      const completed=(item.id==='faq'&&state.faqs.length>0)||(item.id==='plans'&&state.isConfigured)||(item.id==='rates'&&state.isConfigured&&state.committed.length>0&&finishedRateCount()===state.committed.length)||(item.id==='coverage'&&completedCoverage())||(item.id==='agreement'&&state.agreements.length>0)||(item.id==='claims'&&claimsCompleted())||(item.id==='display'&&!!state.displayCommitted.image);
+      const completed=(item.id==='faq'&&state.faqs.length>0)||(item.id==='plans'&&state.isConfigured)||(item.id==='rates'&&state.isConfigured&&state.committed.length>0&&finishedRateCount()===state.committed.length)||(item.id==='coverage'&&completedCoverage())||(item.id==='agreement'&&state.agreements.length>0)||(item.id==='claims'&&claimsCompleted())||(item.id==='display'&&!!state.displayCommitted.image&&state.displayCommitted.regions.length>0);
       const partially=item.id==='rates'&&state.isConfigured&&finishedRateCount()>0&&finishedRateCount()<state.committed.length;
       const mark=completed?`<span class="status done" title="已完成">${icon.check}</span>`:partially?`<span class="status-progress" title="已完成 ${finishedRateCount()} / ${state.committed.length} 个方案">${finishedRateCount()}/${state.committed.length}</span>`:item.required?`<span class="status pending" title="未完成">${icon.circle}</span>`:'<span class="status"></span>';
       return `<button type="button" class="nav-btn ${state.active===item.id?'active':''}" data-module="${item.id}" aria-current="${state.active===item.id?'page':'false'}"><span class="nav-label">${item.label}${item.required?'<span class="required-star">*</span>':''}</span>${mark}</button>`
@@ -557,7 +561,7 @@
     }
     return err;
   }
-  function displayValid(){const d=state.displayDraft,a=displayAgeErrors();return !!d.image&&!a.min&&!a.max&&Array.from(d.intro).length<=50&&d.tags.length<=4&&d.coverageIds.length<=3;}
+  function displayValid(){const d=state.displayDraft,a=displayAgeErrors();return !!d.image&&d.regions.length>0&&!a.min&&!a.max&&Array.from(d.intro).length<=50&&d.tags.length<=4&&d.coverageIds.length<=3;}
   function displayRichHasContent(html){const div=document.createElement('div');div.innerHTML=html;return !!div.textContent.trim()||!!div.querySelector('img[data-display-rich-id]')}
   function displayCoreSource(){return state.isConfigured?state.coverageCommitted.filter(r=>r.scope?.trim()).map(r=>({id:r.id,scope:r.scope.trim(),values:Object.fromEntries(state.committed.map(p=>[p.id,String(r.values?.[p.id]??'')]))})):[]}
   function displaySelectedCore(){const src=new Map(displayCoreSource().map(x=>[x.id,x]));return state.displayDraft.coverageIds.map(id=>src.get(id)).filter(Boolean)}
@@ -590,6 +594,7 @@
           <div class="display-row"><label class="display-label" for="display-tag-search">产品标签</label><div class="display-field"><div class="display-tag-picker" id="display-tag-picker"><div class="display-tag-control" id="display-tag-control"><div class="display-tag-chips" id="display-tags-chips">${displayTagChips()}</div><input type="text" class="display-tag-search" id="display-tag-search" value="${escapeHtml(displayTagSearch)}" placeholder="${d.tags.length?'搜索标签':'请选择或搜索标签'}" autocomplete="off"></div><span class="display-tag-chevron"></span><div class="display-tag-pop" id="display-tag-pop" ${displayTagsOpen?'':'hidden'}>${displayTagsOpen?displayTagOptions():''}</div><span class="display-tag-count" id="display-tag-count">${d.tags.length}/4</span></div></div></div>
         </section>
         <section class="display-group"><h3 class="display-group-title">信息展示</h3>
+          <div class="display-row"><div class="display-label"><span class="required-star">*</span> 出行地区</div><div class="display-field"><div class="display-region-options">${TRAVEL_REGION_DICTIONARY.map(region=>`<label class="display-checkbox-label"><input type="checkbox" data-display-region="${escapeHtml(region)}" ${d.regions.includes(region)?'checked':''}><span>${escapeHtml(region)}</span></label>`).join('')}</div></div></div>
           <div class="display-row"><label class="display-label" for="display-age-min">承保年龄</label><div class="display-field">
             <div class="display-age-range">
               <div class="display-age-bound"><div class="display-age-control"><input class="display-numeric ${errs.min?'error':''}" id="display-age-min" type="text" inputmode="numeric" autocomplete="off" placeholder="最小年龄" aria-label="最小年龄" value="${escapeHtml(a.min)}"><span class="display-age-select-wrap"><select id="display-age-unit" class="display-select" aria-label="最小年龄单位"><option value="day" ${a.unit==='day'?'selected':''}>天</option><option value="year" ${a.unit==='year'?'selected':''}>周岁</option></select></span></div></div>
@@ -604,7 +609,7 @@
         <section class="display-ungrouped"><div class="display-row"><label class="display-label">图文详情</label><div class="display-field"><div class="display-rich-wrap"><div class="agreement-toolbar claims-toolbar" id="display-rich-toolbar"><button type="button" data-display-command="bold" title="加粗"><strong>B</strong></button><button type="button" data-display-command="italic" title="斜体"><em>I</em></button><button type="button" data-display-command="underline" title="下划线"><u>U</u></button><button type="button" data-display-command="insertUnorderedList" title="无序列表">☷</button><button type="button" data-display-command="insertOrderedList" title="有序列表">1.</button><button type="button" id="display-rich-image-btn" title="插入图片" aria-label="插入图片">▣</button><input type="file" id="display-rich-image-input" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" class="display-rich-upload"></div><div id="display-rich-content" class="agreement-content-editor display-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="请输入图文详情">${sanitizeDisplayHtml(d.rich)}</div></div></div></div></section>
         </div></div><div class="main-foot"><button type="button" class="btn primary" id="display-save">保存</button></div>`;
   }
-  function updateDisplaySaveState(){const dirty=isDisplayDirty(),valid=displayValid(),status=$('#display-save-status'),btn=$('#display-save');if(status){status.className='state-label '+(dirty?'unsaved':state.displayCommitted.image?'saved':'');status.innerHTML=dirty?'<span class="state-dot"></span>未保存':state.displayCommitted.image?icon.check+'<span>已保存</span>':''}if(btn)btn.disabled=!dirty||!valid;}
+  function updateDisplaySaveState(){const dirty=isDisplayDirty(),valid=displayValid(),status=$('#display-save-status'),btn=$('#display-save');if(status){status.className='state-label '+(dirty?'unsaved':state.displayCommitted.image&&state.displayCommitted.regions.length?'saved':'');status.innerHTML=dirty?'<span class="state-dot"></span>未保存':state.displayCommitted.image&&state.displayCommitted.regions.length?icon.check+'<span>已保存</span>':''}if(btn)btn.disabled=!dirty||!valid;}
   function displayRefreshAge(){const errs=displayAgeErrors();const min=$('#display-age-min'),max=$('#display-age-max'),out=$('#display-age-error');if(min)min.classList.toggle('error',!!errs.min);if(max)max.classList.toggle('error',!!errs.max);if(out){out.hidden=!errs.min&&!errs.max;out.textContent=errs.min||errs.max}updateDisplaySaveState()}
   function displayMainInput(e){const d=state.displayDraft,t=e.target;
     if(t.id==='display-intro'){d.intro=Array.from(t.value).slice(0,50).join('');t.value=d.intro;$('#display-intro-count').textContent=Array.from(d.intro).length+'/50';}
@@ -805,6 +810,7 @@
     if(state.active!=='display')return;
     if(e.target.id==='display-image-input'){displayHandleMainImage(e.target.files?.[0]);e.target.value='';return}
     if(e.target.id==='display-rich-image-input'){displayInsertRichImage(e.target.files?.[0]);e.target.value='';return}
+    if(e.target.matches('[data-display-region]')){const region=e.target.dataset.displayRegion;const d=state.displayDraft;if(!TRAVEL_REGION_DICTIONARY.includes(region))return;d.regions=TRAVEL_REGION_DICTIONARY.filter(x=>x===region?e.target.checked:d.regions.includes(x));updateDisplaySaveState();return}
     if(e.target.id==='display-age-unit'){state.displayDraft.age.unit=e.target.value;displayRefreshAge();return}
     if(e.target.name==='display-effective'){state.displayDraft.effective.type=e.target.value;renderMain();return}
   });
