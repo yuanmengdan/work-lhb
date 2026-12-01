@@ -4,4 +4,13 @@ const routes={market:'产品广场',quick:'快速投保',roster:'名单管理',w
 function navigate(route,params={}){location.hash='#/'+route+(Object.keys(params).length?'?'+new URLSearchParams(params).toString():'');}
 function readRoute(){let [path,query]=location.hash.replace(/^#\/?/,'').split('?');return {route:routes[path]?path:'market',params:Object.fromEntries(new URLSearchParams(query||''))};}
 function Header({route}){const inInsurance=['market','quick','roster','apply','details'].includes(route);const menu={items:['market','quick','roster'].map(key=>({key,label:routes[key]})),selectedKeys:[route],onClick:({key})=>navigate(key)};return h(Layout.Header,{className:'site-header'},h('div',{className:'header-inner'},h('a',{className:'brand',href:'#/market'},h('span',{className:'brand-mark'},icon('shield',25)),h('span',{className:'brand-text'},h('strong',null,'旅惠保'),h('small',null,'旅行社智能投保平台'))),h('nav',{className:'nav', 'aria-label':'主导航'},h(Button,{type:'text',className:route==='workbench'?'nav-item active':'nav-item',onClick:()=>navigate('workbench')},'工作台'),h(Dropdown,{menu,trigger:['hover'],placement:'bottom',mouseEnterDelay:0.05,mouseLeaveDelay:0.15},h(Button,{type:'text',className:inInsurance?'nav-item active':'nav-item',onClick:()=>navigate('market')},'投保中心',icon('down',13))),...['orders','finance'].map(key=>h(Button,{key,type:'text',className:route===key?'nav-item active':'nav-item',onClick:()=>navigate(key)},routes[key]))),h('div',{className:'header-actions'},h(Button,{type:'primary',icon:icon('bolt',16),onClick:()=>navigate('quick')},'快速投保'),h(Tooltip,{title:'消息中心'},h(Button,{type:'text','aria-label':'消息中心',icon:icon('bell',21),onClick:()=>navigate('messages')})),h(Avatar,{size:34,icon:icon('user',17),className:'user-avatar'}))));}
-Object.assign(LHB,{icon,routes,navigate,readRoute,Header});})();
+function Footer(){return h(Layout.Footer,{className:'site-footer'},
+ h('div',{className:'footer-contact'},h('div',{className:'footer-inner footer-contact-inner'},
+  h('a',{className:'brand footer-brand',href:'#/market'},h('span',{className:'brand-mark'},icon('shield',25)),h('span',{className:'brand-text'},h('strong',null,'旅惠保'),h('small',null,'旅行社智能投保平台'))),
+  h('div',{className:'footer-info'},h('div',{className:'footer-info-label'},'联系我们'),h('div',{className:'footer-info-value'},'400-000-0000')),
+  h('div',{className:'footer-info'},h('div',{className:'footer-info-label'},'电子邮箱'),h('div',{className:'footer-info-value'},'service@example.com')),
+  h('div',{className:'footer-info'},h('div',{className:'footer-info-label'},'公司地址'),h('div',{className:'footer-info-value'},'成都市高新区 · 科技园区'))
+  )),
+ h('div',{className:'footer-legal'},h('div',{className:'footer-inner footer-legal-inner'},h('div',{className:'footer-legal-line'},h('span',null,'旅惠保科技有限公司'),h('span',null,'ICP备案信息：待补充'),h('span',null,'公安备案信息：待补充')),h('div',null,'Copyright © 2026 旅惠保　版权所有')))
+ );}
+Object.assign(LHB,{icon,routes,navigate,readRoute,Header,Footer});})();
