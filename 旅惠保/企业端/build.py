@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SCRIPTS = [
     "vendor/antd-react.bundle.js",
-    "src/data.js", "src/layout.js", "src/market.js",
+    "src/data.js", "src/layout.js", "src/favorites.js", "src/market.js",
     "src/detail-data.js", "src/detail-agreements.js",
     "src/detail-content.js", "src/detail.js", "src/app.js",
 ]

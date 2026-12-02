@@ -1,0 +1,8 @@
+(()=>{const h=React.createElement,{useState,useEffect}=React,{Button,Tooltip}=antd;const D=LHB;
+const FAVORITES_KEY='lhb.enterprise.favoriteProducts';
+let cachedFavorites=[];
+function readFavorites(){try{const stored=localStorage.getItem(FAVORITES_KEY);if(stored!==null){const ids=JSON.parse(stored);if(Array.isArray(ids))cachedFavorites=ids.filter(id=>typeof id==='number'&&D.products.some(p=>p.id===id));}}catch(e){}return cachedFavorites;}
+function saveFavorites(ids){cachedFavorites=ids;try{localStorage.setItem(FAVORITES_KEY,JSON.stringify(ids));}catch(e){}}
+function FavoriteButton({active,onToggle}){const label=active?'取消收藏':'收藏产品';return h(Tooltip,{title:label},h(Button,{type:'text',className:'market-favorite-button'+(active?' is-favorite':''),onClick:onToggle,'aria-label':label,'aria-pressed':active,icon:h('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:active?'currentColor':'none',stroke:'currentColor',strokeWidth:1.6,strokeLinejoin:'round',strokeLinecap:'round','aria-hidden':true},h('path',{d:'m12 3 2.78 5.72 6.32.91-4.55 4.46 1.07 6.28L12 17.39l-5.62 2.98 1.07-6.28L2.9 9.63l6.32-.91L12 3Z'}))}));}
+function useFavorites(){const [favorites,setFavorites]=useState(readFavorites);useEffect(()=>{const sync=e=>{if(e.key===FAVORITES_KEY||e.key===null)setFavorites(readFavorites());};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync)},[]);const toggleFavorite=id=>{const current=readFavorites(),next=current.includes(id)?current.filter(v=>v!==id):[...current,id];saveFavorites(next);setFavorites(next);};return [favorites,toggleFavorite];}
+Object.assign(D,{FavoriteButton,useFavorites});})();

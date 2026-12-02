@@ -70,3 +70,17 @@
 .rich-agreement{max-height:65vh;overflow:auto;padding:8px 4px;color:#444a56;line-height:1.85;font-size:14px}.rich-agreement section+section{margin-top:20px}.rich-agreement h3{font-size:14px;font-weight:600;margin:0 0 7px;color:#303540}.rich-agreement p{margin:0}
 .detail-faq{padding:0 4px}.faq-item{padding:15px 0 19px;border-bottom:1px solid #edf0f3}.faq-item:first-child{padding-top:5px}.faq-item:last-child{border-bottom:none;padding-bottom:4px}.faq-question,.faq-answer{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;font-size:14px;line-height:1.8}.faq-question{color:#303540;font-weight:500;margin-bottom:9px}.faq-answer{color:#626977;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}.faq-mark{display:grid;place-items:center;width:22px;height:22px;border-radius:4px;font-size:13px;font-weight:600;line-height:1;margin-top:1px}.faq-q{color:#4c68c2;background:#edf0fa}.faq-a{color:#737b88;background:#f1f3f6}
 @media(max-width:760px){.detail-notice{height:260px;padding:12px}.notice-heading{margin-top:18px}.detail-faq{padding:0}.faq-question,.faq-answer{font-size:13px;gap:8px}}
+
+/* Product marketplace favorites */
+.product-actions>.market-favorite-button.ant-btn{align-self:flex-end;flex:none;width:28px;min-width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:#9299a6;margin-top:-6px;margin-right:-3px;margin-bottom:0}
+.product-actions>.market-favorite-button.ant-btn:hover{color:#e9a23b;background:#fff8ec}
+.product-actions>.market-favorite-button.ant-btn.is-favorite{color:#e9a23b}
+.product-actions>.market-favorite-button.ant-btn.is-favorite:hover{color:#d99022;background:#fff8ec}
+@media(max-width:820px){.product-card{position:relative}.product-actions>.market-favorite-button.ant-btn{position:absolute;top:10px;right:10px;margin:0}.product-title-line{padding-right:28px}}
+
+/* Product detail favorite, same shared star control as marketplace */
+.detail-title{position:relative;width:100%;padding-right:36px;min-height:28px}
+.detail-title>.market-favorite-button.ant-btn{position:absolute;right:0;top:0;width:28px;min-width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:#9299a6}
+.detail-title>.market-favorite-button.ant-btn:hover{color:#e9a23b;background:#fff8ec}
+.detail-title>.market-favorite-button.ant-btn.is-favorite{color:#e9a23b}
+.detail-title>.market-favorite-button.ant-btn.is-favorite:hover{color:#d99022;background:#fff8ec}
