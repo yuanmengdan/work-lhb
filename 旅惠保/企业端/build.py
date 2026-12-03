@@ -6,7 +6,8 @@ SCRIPTS = [
     "vendor/antd-react.bundle.js",
     "src/data.js", "src/layout.js", "src/favorites.js", "src/market.js",
     "src/detail-data.js", "src/detail-agreements.js",
-    "src/detail-content.js", "src/detail.js", "src/app.js",
+    "src/detail-content.js", "src/detail.js",
+    "vendor/qrcode.js", "src/roster.js", "src/roster-template.js", "src/roster-people.js", "src/app.js",
 ]
 
 def build(filename, route=None):
@@ -28,3 +29,5 @@ def build(filename, route=None):
 if __name__ == "__main__":
     build("产品广场.html")
     build("产品详情.html", "#/details?product=1")
+    build("名单管理.html", "#/roster")
+    build("名单管理-名单人员.html", "#/roster-detail?id=r002")
