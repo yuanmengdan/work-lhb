@@ -13,7 +13,7 @@ SCRIPTS = [
     "src/detail-data.js", "src/detail-agreements.js",
     "src/detail-content.js", "src/detail.js",
     "vendor/qrcode.js", "src/roster.js", "src/roster-template.js", "src/roster-people.js",
-    "src/applicant.js", "src/insured.js", "src/checkout.js", "src/apply.js", "src/app.js",
+    "src/applicant.js", "src/insured.js", "src/checkout.js", "src/apply.js", "src/download.js", "src/app.js",
 ]
 
 def build(filename, route=None):
@@ -38,3 +38,4 @@ if __name__ == "__main__":
     build("名单管理.html", "#/roster")
     build("名单管理-名单人员.html", "#/roster-detail?id=r002")
     build("投保中心-投保.html", "#/apply?product=1&plan=0")
+    build("下载中心.html", "#/downloads")
