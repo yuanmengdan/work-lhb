@@ -50,7 +50,7 @@ const form=$('joinForm'),button=$('submitButton'),result=$('result');
 const limits={name:20,number:20,phone:20,note:50};
 const date=new Date();const today=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;fields.birth.max=today;
 const touched=new Set();const known=new Set(['护照|DEMOEXIST01']);
-let roster={name:'云南大理丽江六日游',count:32,capacity:50},pending=false;
+let roster={name:'云南大理丽江六日游',count:32,capacity:10000},pending=false;
 // Local prototype fixture codes, never sent to an external service.
 const fixtures={raceDuplicate:'护照|DEMORACE01',raceFull:'护照|DEMOFULL01'};
 function validDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||s<'1900-01-01'||s>today)return false;const d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;}
