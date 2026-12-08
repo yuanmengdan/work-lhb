@@ -111,7 +111,7 @@
 .checkout-check{line-height:24px;white-space:nowrap}.checkout-check input{flex:none}.checkout-check{font-size:13px}
 
 /* Shared dialog and horizontal form rhythm: all enterprise routes */
-.ant-modal .ant-modal-content{padding:20px 24px;border-radius:5px}
+.ant-modal :is(.ant-modal-content,.ant-modal-container){padding:20px 24px;border-radius:5px}
 .ant-modal .ant-modal-header{margin-bottom:16px}
 .ant-modal .ant-modal-footer{margin-top:20px}
 .ant-modal .ant-modal-close{top:16px;inset-inline-end:20px}
@@ -131,4 +131,4 @@
 .ant-modal .people-ocr-toolbar{margin-bottom:14px}
 .ant-modal .ant-tabs-nav{margin-bottom:14px}
 .ant-modal .checkout-modal-footer{gap:7px}
-@media(max-width:600px){.ant-modal .ant-modal-content{padding:16px 18px}.ant-modal .ant-modal-close{top:12px;inset-inline-end:14px}.ant-modal .roster-form-row,.ant-modal .people-form .roster-form-row{grid-template-columns:68px minmax(0,1fr);column-gap:8px}.ant-modal .applicant-fields-compact .apply-field{gap:8px}.ant-modal .applicant-fields-compact .apply-label{flex-basis:110px;width:110px}.ant-modal .applicant-fields-compact.applicant-person-fields .apply-label{flex-basis:68px;width:68px}}
+@media(max-width:600px){.ant-modal :is(.ant-modal-content,.ant-modal-container){padding:16px 18px}.ant-modal .ant-modal-close{top:12px;inset-inline-end:14px}.ant-modal .roster-form-row,.ant-modal .people-form .roster-form-row{grid-template-columns:68px minmax(0,1fr);column-gap:8px}.ant-modal .applicant-fields-compact .apply-field{gap:8px}.ant-modal .applicant-fields-compact .apply-label{flex-basis:110px;width:110px}.ant-modal .applicant-fields-compact.applicant-person-fields .apply-label{flex-basis:68px;width:68px}}

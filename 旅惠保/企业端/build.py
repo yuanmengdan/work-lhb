@@ -1,9 +1,14 @@
-"""Build offline HTML previews from the modular enterprise site."""
+"""Build single-file HTML previews using pinned CDN dependencies (internet required)."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+CDN_SCRIPTS = [
+    "https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js",
+    "https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js",
+    "https://cdn.jsdelivr.net/npm/dayjs@1.11.13/dayjs.min.js",
+    "https://cdn.jsdelivr.net/npm/antd@6.7.3/dist/antd.min.js",
+]
 SCRIPTS = [
-    "vendor/antd-react.bundle.js",
     "src/data.js", "src/layout.js", "src/favorites.js", "src/market.js",
     "src/detail-data.js", "src/detail-agreements.js",
     "src/detail-content.js", "src/detail.js",
@@ -13,7 +18,7 @@ SCRIPTS = [
 
 def build(filename, route=None):
     css = (ROOT / "src/styles.css").read_text(encoding="utf-8")
-    scripts = []
+    scripts = [f'<script src="{url}"></script>' for url in CDN_SCRIPTS]
     if route:
         scripts.append('<script>if(!location.hash)location.hash=' + repr(route) + ';</script>')
     for path in SCRIPTS:
