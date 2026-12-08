@@ -141,3 +141,24 @@
 .ant-modal .roster-name-only{padding:8px 0 10px}
 
 .people-meta .roster-full{color:#8c8c8c;font-weight:400}
+
+/* Product market: independent navigation panels and two distinct filter disclosure controls. */
+.category-sidebar{position:sticky;top:86px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.category-sidebar .category-panel{position:static;margin:0}
+.category-sidebar .common-panel{padding-bottom:12px}
+.category-sidebar .common-panel h2{margin-bottom:8px}
+.category-sidebar .common-panel .category-item.ant-btn{padding-left:10px}
+.filter-panel .tag-filter-main{position:relative}
+.filter-panel .tag-measure{position:absolute;top:0;left:0;width:100%;visibility:hidden;pointer-events:none;z-index:-1}
+.filter-panel .tag-tools{display:flex;flex-direction:row;gap:12px;align-items:flex-start;justify-content:space-between}
+.filter-panel .tag-content{flex:1;min-width:0}
+.filter-panel .tag-tools .tag-options{flex:0 0 auto}
+.filter-panel .tag-tools .expand-link{align-self:flex-start;flex:0 0 54px;justify-content:flex-end;font-size:12px;height:28px;padding:0 3px;color:#4c68c2}
+.filter-panel .tag-filter-row{padding-bottom:8px;border-bottom:0}
+.filter-panel .secondary-filters{border-top:1px solid #f0f1f4}
+.filter-panel .more-filter-bar{display:flex;justify-content:center;align-items:center;border-top:1px solid #edf0f3;padding:5px 0 1px}
+.filter-panel .more-filter-toggle.ant-btn{font-size:13px;font-weight:400;gap:5px;color:#666e7b;height:28px;display:inline-flex;align-items:center}
+.filter-panel .more-filter-toggle.ant-btn:hover{color:#4c68c2}
+.filter-panel .more-filter-toggle span.rotate{display:inline-flex;transform:rotate(180deg)}
+.filter-panel .more-filter-toggle span:has(svg),.filter-panel .expand-link span:has(svg){display:inline-flex;align-items:center}
+@media(max-width:700px){.category-sidebar{position:static;margin-bottom:10px;gap:8px}.category-sidebar .common-panel .category-item.ant-btn{display:inline-flex;width:auto;padding-inline:10px}.category-sidebar .product-category-panel{margin-bottom:0}}

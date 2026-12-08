@@ -24,9 +24,9 @@ p(14,'海上之旅·邮轮旅游保险','中国人寿','境外旅游险',['国�
 ];
 products[9].plans[1].benefits[1].amount='按保险合同约定赔付';
 const initial=()=>({company:'不限',region:'不限',age:'不限',period:'不限',start:'不限',tags:[]});
-const ageOptions=['不限','未满 18 周岁','18-60 周岁','61 周岁及以上'];
+const ageOptions=['不限','0-3 周岁','4-18 周岁','18-60 周岁','61 周岁及以上'];
 const periodOptions=['不限','1-3 天','4-7 天','8-30 天','31-90 天','180 天','1 年'];
-const ageRanges=[[0,18-1e-6],[18,60],[61,Infinity]];
+const ageRanges=[[0,4-1e-6],[4,19-1e-6],[18,60],[61,Infinity]];
 const periodRanges=[[1,3],[4,7],[8,30],[31,90],[180,180],[365,365]];
 function durationDays(v){const m=String(v).trim().match(/^(\d+)\s*(天|日|年)?$/);if(!m||Number(m[1])<=0)return null;return Number(m[1])*(m[2]==='年'?365:1);}
 function overlap(a,b){return a[0]<=b[1]&&b[0]<=a[1]}
