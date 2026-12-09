@@ -37,5 +37,5 @@ if __name__ == "__main__":
     build("产品详情.html", "#/details?product=1")
     build("名单管理.html", "#/roster")
     build("名单管理-名单人员.html", "#/roster-detail?id=r002")
-    build("投保中心-投保.html", "#/apply?product=1&plan=0")
+    build("投保中心-在线投保.html", "#/apply?product=1&plan=0")
     build("下载中心.html", "#/downloads")
