@@ -162,3 +162,21 @@
 .filter-panel .more-filter-toggle span.rotate{display:inline-flex;transform:rotate(180deg)}
 .filter-panel .more-filter-toggle span:has(svg),.filter-panel .expand-link span:has(svg){display:inline-flex;align-items:center}
 @media(max-width:700px){.category-sidebar{position:static;margin-bottom:10px;gap:8px}.category-sidebar .common-panel .category-item.ant-btn{display:inline-flex;width:auto;padding-inline:10px}.category-sidebar .product-category-panel{margin-bottom:0}}
+
+/* Online application: fixed product, paginated editable insured list */
+.apply-product-heading{margin:0 0 16px;padding:0 2px}.apply-product-heading h1{margin:0;font-size:21px;line-height:1.5;font-weight:600;color:#252b38}.apply-layout .apply-form>.apply-field-wide:first-child .apply-control{max-width:calc((100% - 146px)/2)}.apply-copy-field{display:flex;align-items:center;gap:12px}.apply-copy-note{font-size:12px;color:#8b919c}.apply-form .ant-select{min-width:0}.apply-consent-dialog .apply-consent-preference{display:flex;align-items:center;margin-right:auto;color:#656b77;font-size:13px}.apply-consent-dialog .apply-consent-preference .ant-checkbox-wrapper{font-size:13px}.insured-module .insured-action-group .ant-btn{gap:4px}.insured-module .insured-action-group .ant-btn svg{flex:none}.insured-module .insured-table-scroll{height:auto;min-height:0;max-height:none;overflow-x:auto;overflow-y:hidden;scrollbar-gutter:auto}.insured-module .insured-table-head{position:static}.insured-module .insured-row:last-child{border-bottom:0}.insured-pagination{display:flex;justify-content:flex-end;align-items:center;padding:13px 0 0}.insured-headcount{line-height:1.6}.insured-module .insured-summary{margin-top:12px}.insured-module .insured-actions{gap:10px}.insured-module .insured-row{min-height:49px}.insured-module .insured-table-scroll .ant-empty{margin:28px 0}.apply-invalid .ant-select .ant-select-selector{border-color:#ff4d4f!important}
+
+@media(max-width:900px){.apply-layout .apply-form>.apply-field-wide:first-child .apply-control{max-width:none}}
+
+/* 在线投保：保障计划查看入口及对比弹框 */
+.apply-plan-picker{display:flex;align-items:center;gap:12px;min-width:0;max-width:720px}
+.apply-plan-select-wrap{flex:1;min-width:0}
+.apply-plan-link.ant-btn{flex:none;padding-inline:0;height:auto;font-size:13px;font-weight:400;color:#4C68C2}
+.apply-plan-link.ant-btn:hover{color:#3C56AC}
+.apply-invalid .apply-plan-select-wrap>.ant-btn{border-color:#ff4d4f!important}
+.apply-plan-preview-body{max-height:min(62vh,580px);overflow-y:auto;overscroll-behavior:contain;padding:0 1px 1px 0}
+.apply-plan-preview .detail-coverage-table .ant-table-thead>tr>th.apply-plan-selected{background:#E9EEFC;color:#4C68C2}
+.apply-plan-preview .detail-coverage-table .ant-table-tbody>tr>td.apply-plan-selected{background:#F3F6FD;color:#4C68C2}
+.apply-plan-preview .detail-coverage-table .ant-table-tbody>tr:hover>td.apply-plan-selected{background:#EDF1FC}
+.apply-plan-column-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600}
+.apply-plan-current{font-size:11px;line-height:1.4;font-weight:400;color:#4C68C2;white-space:nowrap}
