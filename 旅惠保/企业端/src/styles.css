@@ -199,3 +199,6 @@
 .insured-image-ocr-modal .ant-table-thead>tr>th{font-size:13px;background:#f5f6f8;white-space:nowrap;font-weight:500;color:#555c69}
 .insured-image-ocr-modal .ant-table-placeholder .ant-table-cell{height:100px}
 @media(max-width:860px){.insured-image-ocr-modal .people-ocr-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:650px){.insured-image-ocr-modal .people-ocr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.insured-image-ocr-modal .people-ocr-counts{gap:8px}}
+
+.wechat-bind-body{display:flex;flex-direction:column;align-items:center}.wechat-bind-alert.ant-alert{width:100%;align-items:center}.wechat-bind-alert .ant-alert-description{line-height:1.6}.wechat-bind-qr{margin:29px auto 0}.wechat-bind-tip{font-size:13px;line-height:1.7;color:#78818c;text-align:center;margin:16px 0 25px}@media(max-width:720px){.wechat-bind-tip{margin-bottom:20px}.wechat-bind-qr{margin-top:22px}}
+.wechat-bind-modal .ant-modal-footer{display:flex;justify-content:center}
