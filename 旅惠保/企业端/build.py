@@ -12,7 +12,7 @@ SCRIPTS = [
     "src/data.js", "src/layout.js", "src/favorites.js", "src/market.js",
     "src/detail-data.js", "src/detail-agreements.js",
     "src/detail-content.js", "src/detail.js",
-    "vendor/qrcode.js", "src/roster.js", "src/roster-template.js", "src/roster-people.js",
+    "vendor/qrcode.js", "src/roster.js", "src/roster-template.js", "src/smart-parse.js", "src/roster-people.js",
     "src/applicant.js", "src/insured.js", "src/checkout.js", "src/apply.js", "src/download.js", "src/app.js",
 ]
 
