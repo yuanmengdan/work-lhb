@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>名单填写 · H5 原型</title>
+<style>
+:root{color-scheme:light;--ink:#252d40;--muted:#738095;--accent:#4C68C2;--line:#e2e6ee}
+*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+.toolbar{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);padding:14px 20px 13px}
+.toolbar-inner{max-width:900px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:20px}
+h1{font-size:18px;line-height:1.4;font-weight:650;margin:0;white-space:nowrap}
+.tabs{display:flex;padding:3px;gap:3px;border-radius:8px;background:#f0f2f6}
+.tab{appearance:none;border:0;background:transparent;color:#586478;font:inherit;white-space:nowrap;padding:8px 16px;border-radius:5px;cursor:pointer;line-height:1.4}
+.tab:hover{color:var(--accent)}.tab[aria-selected=true]{background:#fff;color:var(--accent);font-weight:600;box-shadow:0 1px 4px #243b6320}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage{padding:24px 16px 32px;display:flex;justify-content:center;align-items:flex-start}
+.device{width:375px;max-width:100%;background:#f4f7fc;border:1px solid #dbe1eb;border-radius:16px;overflow:hidden;box-shadow:0 10px 32px #30446315;box-sizing:content-box}
+iframe{display:block;border:0;width:100%;height:812px;background:#f4f7fc}
+@media(max-width:700px){.toolbar{padding:12px 12px 10px}.toolbar-inner{flex-direction:column;gap:10px;align-items:stretch}h1{text-align:center;font-size:16px}.tabs{width:100%}.tab{flex:1;min-width:0;padding:8px 3px;font-size:13px}.stage{padding:16px 8px 24px}.device{box-sizing:border-box;width:377px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="toolbar"><div class="toolbar-inner"><h1>名单填写 · H5 原型</h1><div class="tabs" role="tablist" aria-label="页面状态">
+<button class="tab" role="tab" id="tab-normal" aria-controls="stage" aria-selected="true" tabindex="0" data-state="normal">正常填写</button>
+<button class="tab" role="tab" id="tab-success" aria-controls="stage" aria-selected="false" tabindex="-1" data-state="success">提交成功</button>
+<button class="tab" role="tab" id="tab-full" aria-controls="stage" aria-selected="false" tabindex="-1" data-state="full">人数上限</button>
+<button class="tab" role="tab" id="tab-invalid" aria-controls="stage" aria-selected="false" tabindex="-1" data-state="invalid">链接失效</button>
+</div></div></header>
+<main class="stage" id="stage" role="tabpanel" aria-labelledby="tab-normal"><div class="device"><iframe id="phoneFrame" title="名单填写 H5"></iframe></div></main>
+<script>
+'use strict';
+const frame=document.getElementById('phoneFrame'),stage=document.getElementById('stage'),tabs=Array.from(document.querySelectorAll('.tab'));
+const states=tabs.map(t=>t.dataset.state);let active='normal',token='',sequence=0;
+function mark(state){if(!states.includes(state))return;active=state;for(const t of tabs){const on=t.dataset.state===state;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;}stage.setAttribute('aria-labelledby','tab-'+state);}
+function select(state){if(!states.includes(state))return;mark(state);token=String(++sequence);frame.style.height='812px';const url=new URL('./index.html',location.href);url.searchParams.set('demo',token);if(state!=='normal')url.hash=state;frame.src=url.href;window.scrollTo({top:0,behavior:'instant'});}
+window.addEventListener('message',e=>{const d=e.data;if(e.origin!==location.origin||e.source!==frame.contentWindow||d?.type!=='lhb-roster-preview'||d.token!==token||!states.includes(d.status))return;const changed=active!==d.status;mark(d.status);if(Number.isFinite(d.height)&&d.height>=1)frame.style.height=Math.max(812,Math.ceil(d.height))+'px';if(changed)window.scrollTo({top:0,behavior:'instant'});});
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>{if(t.dataset.state!==active)select(t.dataset.state)});t.addEventListener('keydown',e=>{let next;if(e.key==='ArrowRight')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else return;e.preventDefault();select(tabs[next].dataset.state);tabs[next].focus();});});
+select(states.includes(location.hash.slice(1))?location.hash.slice(1):'normal');
+</script>
+</body>
+</html>
