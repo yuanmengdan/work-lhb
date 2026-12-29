@@ -1,6 +1,6 @@
 (()=>{
 const D=LHB,h=React.createElement,{useState,useEffect,useMemo}=React,{Button,Input,Select,DatePicker,Table,Tag,Space,Tooltip,Modal,Radio,Result,Alert,Popconfirm,QRCode,Spin}=antd;
-const TYPES=['批增','批减','更换被保人','注销','退保'],CHANNELS=['账户余额','微信支付','支付宝'],STORE='lhb-enterprise-endorsements-phase5-v1';
+const TYPES=['批增','批减','更换被保人','注销','退保'],CHANNELS=['账户余额','微信支付','支付宝'],STORE='lhb-enterprise-endorsements-order-review-v2';
 const now=()=>Date.now(),time=D.financeTime,fmt=n=>Number(n||0).toFixed(2),cents=v=>Math.round(Number(v||0)*100),sign=n=>n>0?'+'+fmt(n):fmt(n),dash=v=>v===null||v===undefined||v===''?'—':v;
 const link=(label,fn)=>h(Button,{type:'link',className:'finance-link',onClick:fn},label),section=D.OrderSection,desc=D.orderDesc;
 const prod=o=>D.products.find(p=>String(p.id)===String(o.product)),pname=o=>o.productName||prod(o)?.name||'—',plan=o=>o.planName||prod(o)?.plans[o.plan]?.name||'—';
@@ -113,7 +113,8 @@ function finishEndorsement(no,seedRefund){
  const lots=copy(r.nextLots||{});if(r.paymentTx){for(const a of r.paymentAllocations||[]){lots[a.id]=lots[a.id]||[];lots[a.id].push({sourceTx:r.paymentTx,cents:a.cents,channel:r.channel,created:r.paid})}}
  let refundRows=[],fundError=null;
  if(r.delta<0){refundRows=D.postRefunds(r.no,'批改退费',r.refundSplits||[],r.operator);if(!refundRows){fundError='退款金额待核实，请联系客服';refundRows=[]}}
- const stamp=r.seedCompleted||time();patchPolicy(p,{insuredRows:next,premium:r.afterPremium,paymentLots:lots,change:{no:r.no,type:r.type,status:'批改成功'}});
+ const personalNos={...(p.personalNos||{})};let personalSeq=p.personalSeq||0;if(p.individual)next.forEach(person=>{if(!personalNos[person.id])personalNos[person.id]=p.no+'-'+String(++personalSeq).padStart(3,'0')});
+ const stamp=r.seedCompleted||time();patchPolicy(p,{insuredRows:next,premium:r.afterPremium,paymentLots:lots,...(p.individual?{personalNos,personalSeq}:{}),change:{no:r.no,type:r.type,status:'批改成功'}});
  update(no,{status:'success',completed:stamp,refundTx:refundRows.map(t=>t.no),fundError});
  if(r.delta<0)for(const row of refundRows){
   if(seedRefund==='success')D.completeRefund(row.no);
@@ -217,7 +218,7 @@ function seedRecords(){
   if(!q.error&&paid)newRecord(p,'批增',q,{no:'BG202612280005',created:'2026-12-28 10:20:10',status:'processing',channel:paid.channel,paid:paid.completed,paymentTx:paid.no,seed:true});
  }
  p=findPolicy('P202612280024');if(p){const q=quotePolicy(p,'批增',people(2,420));if(!q.error){const r=newRecord(p,'批增',q,{no:'BG202612280014',seed:true,created:time(),operator:'张敏'});chooseBatchChannel(r.no,'微信支付')}}
- p=findPolicy('P202612280023-001');if(p){const person={...p.persons[0],name:'陈晓晓'},q=quotePolicy(p,'更换被保人',[person]);if(!q.error){const r=newRecord(p,'更换被保人',q,{no:'BG202612280015',seed:true,created:'2026-12-28 10:40:21',operator:'李娜'});finishEndorsement(r.no,'success')}}
+ p=findPolicy('P202612280023');if(p){const person={...p.persons[0],name:'陈晓晓'},q=quotePolicy(p,'更换被保人',[person]);if(!q.error){const r=newRecord(p,'更换被保人',q,{no:'BG202612280015',seed:true,created:'2026-12-28 10:40:21',operator:'李娜'});finishEndorsement(r.no,'success')}}
  p=findPolicy('P202612280025');if(p){const q=quotePolicy(p,'批增',people(1,450));if(!q.error){const r=newRecord(p,'批增',q,{no:'BG202612280016',seed:true,created:'2026-12-28 13:40:02'});chooseBatchChannel(r.no,'支付宝');cancelEndorsement(r.no,'用户主动取消支付。')}}
  for(const [ix,outcome] of ['success','processing','failed'].entries()){p=findPolicy('P202612280025');if(!p)break;const q=quotePolicy(p,'批减',[p.persons[0].id]);if(!q.error){const r=newRecord(p,'批减',q,{no:'BG2026122800'+(17+ix),seed:true,created:'2026-12-28 13:'+String(45+ix*3)+':08',operator:'李娜'});finishEndorsement(r.no,outcome)}}
  // Realistic historical samples: one earlier paid endorsement followed by a split-channel surrender refund.

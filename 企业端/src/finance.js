@@ -1,7 +1,7 @@
 (()=>{
 const h=React.createElement,{useState,useEffect,useMemo}=React, D=LHB;
 const {Button,Input,InputNumber,Select,DatePicker,Table,Tabs,Modal,Radio,Tag,Space,Tooltip,Descriptions,Result,QRCode,Alert,Popconfirm,Divider,Empty,Form}=antd;
-const STORE='lhb-enterprise-finance-phase5-v1',FROZEN=[];
+const STORE='lhb-enterprise-finance-order-review-v2',FROZEN=[];
 const time=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date()),fmt=n=>Number(n||0).toFixed(2),now=()=>Date.now();
 const statuses={pending:'待支付',processing:'处理中',success:'成功',failed:'失败',closed:'已关闭'};
 const category=['在线充值','人工充值','人工扣减','投保支付','批改补费','批改退费','注销退款','退保退款'];
@@ -179,8 +179,8 @@ function completePaymentFunds(o,no,biz){
  save({...s,seq,balance,ledger,frozen:(s.frozen||[]).filter(x=>x.no!==o.no),tx:s.tx.map(t=>t.no===no?success:t.biz===biz&&t.ref===o.no&&t.status==='pending'?{...t,status:'closed',completed:stamp,reason:biz==='批改补费'?'该批改已完成支付':'该订单已完成支付'}:t)});return success;
 }
 function ensureOrderFunds(orders){let s=state,seq=s.seq,tx=[...s.tx];
- orders.forEach(o=>{if(!o.channel||tx.some(t=>t.ref===o.no&&t.biz==='投保支付'))return;
- if(o.status==='pending'||o.status==='closed'||o.paid){tx.push({no:newNo('JY',++seq),ref:o.no,biz:'投保支付',kind:'支付',channel:o.channel,amount:o.amount,status:o.status==='pending'?'pending':o.status==='closed'?'closed':'success',created:o.created,completed:o.paid||o.closed||null,operator:o.operator,expires:o.expires,reason:o.reason})}
+ orders.forEach(o=>{const channel=o.channel||o.attemptChannel;if(!channel||tx.some(t=>t.ref===o.no&&t.biz==='投保支付'))return;
+ if(o.status==='pending'||o.status==='closed'||o.paid){tx.push({no:newNo('JY',++seq),ref:o.no,biz:'投保支付',kind:'支付',channel,amount:o.amount,status:o.status==='pending'?'pending':o.status==='closed'?'closed':'success',created:o.created,completed:o.paid||o.closed||null,operator:o.operator,expires:o.expires,reason:o.reason})}
  });if(seq!==s.seq)save({...s,seq,tx})}
 const orderAttempt=(o,channel)=>paymentAttempt(o,channel,'投保支付'),closeOrderFunds=(ref,reason)=>closePaymentFunds(ref,reason,'投保支付'),completeOrderFunds=(o,no)=>completePaymentFunds(o,no,'投保支付');
 const batchAttempt=(o,channel)=>paymentAttempt(o,channel,'批改补费'),closeBatchFunds=(ref,reason)=>closePaymentFunds(ref,reason,'批改补费'),completeBatchFunds=(o,no)=>completePaymentFunds(o,no,'批改补费');
