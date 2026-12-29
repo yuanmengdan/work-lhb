@@ -9,11 +9,11 @@ CDN_SCRIPTS = [
     "https://cdn.jsdelivr.net/npm/antd@6.7.3/dist/antd.min.js",
 ]
 SCRIPTS = [
-    "src/data.js", "src/layout.js", "src/favorites.js", "src/market.js",
+    "vendor/dayjs-zh.js", "src/locale.js", "src/data.js", "src/layout.js", "src/favorites.js", "src/market.js",
     "src/detail-data.js", "src/detail-agreements.js",
     "src/detail-content.js", "src/detail.js",
     "vendor/qrcode.js", "src/roster.js", "src/roster-template.js", "src/smart-parse.js", "src/roster-people.js",
-    "src/applicant.js", "src/insured.js", "src/checkout.js", "src/apply.js", "src/download.js", "src/app.js",
+    "src/applicant.js", "src/insured.js", "src/checkout.js", "src/apply.js", "src/download.js", "src/finance.js", "src/orders.js", "src/policies.js", "src/endorsements.js", "src/app.js",
 ]
 
 def build(filename, route=None):
@@ -39,3 +39,8 @@ if __name__ == "__main__":
     build("名单管理-名单人员.html", "#/roster-detail?id=r002")
     build("投保中心-在线投保.html", "#/apply?product=1&plan=0")
     build("下载中心.html", "#/market")
+    build("财务中心.html", "#/finance")
+    build("投保订单.html", "#/orders")
+    build("保单管理.html", "#/policies")
+    build("批改及退保记录.html", "#/endorsements")
+
