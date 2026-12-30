@@ -40,6 +40,8 @@ const findOrder=no=>state.rows.find(o=>o.no===no);
 function useOrders(){const [s,setS]=useState(state);useEffect(()=>{setS(state);listeners.add(setS);return()=>listeners.delete(setS)},[]);return s}
 function update(no,patch){save({...state,rows:state.rows.map(o=>o.no===no?{...o,...patch}:o)})}
 function createOrder(data){const seq=state.seq+1,p=D.products.find(p=>String(p.id)===String(data.product));const row={...data,no:'TB'+stamp().slice(0,10).replaceAll('-','')+String(seq).padStart(4,'0'),productName:p?.name,planName:p?.plans[data.plan]?.name,companyName:p?.company,count:data.insured.rows.length,created:stamp(),status:'pending',channel:null,operator:'管理员',expires:now()+15*60*1000};save({rows:[row,...state.rows],seq});return row}
+// Additional linked orders used only to demonstrate endorsement states. Existing order rows are not replaced.
+function appendEndorsementDemoOrder(o){if(findOrder(o.no))return findOrder(o.no);save({...state,rows:[...state.rows,o]});D.ensureOrderFunds([o]);return o}
 function cancelOrder(no,reason='用户主动取消订单。'){const o=findOrder(no);if(!o||o.status!=='pending')return false;D.closeOrderFunds(no,reason);update(no,{status:'closed',channel:null,closed:stamp(),reason});return true}
 function expireOrders(){state.rows.filter(o=>o.status==='pending'&&o.expires<=now()).forEach(o=>cancelOrder(o.no,'支付超时，交易已关闭。'))}
 function rememberApplicant(a){if(!a?.remember||!a.valid)return;try{const data=D.applicantRules.load(),key=a.type,rows=data[key],v=a.value,identity=key==='company'?'code':'number';const existing=rows.find(r=>r[identity]===v[identity]);data[key]=existing?rows.map(r=>r.id===existing.id?{...v,id:r.id}:r):[{...v,id:'a'+now()},...rows];localStorage.setItem('lhb.enterprise.common-applicants.v1',JSON.stringify(data))}catch{}}
@@ -162,5 +164,5 @@ function OrderPayment({params}){
  h('div',{className:'order-pay-bottom'},link('返回订单详情',back),h(ConfirmCancel,{o,small:true})))
  :h(React.Fragment,null,h(Result,{status:o.status==='complete'?'success':o.status==='returned'?'info':'warning',title:o.status==='complete'?'支付成功':o.status==='returned'?'订单已批退':'交易已关闭',subTitle:o.status==='complete'?'已支付 ¥ '+money(o.amount):o.reason||'请查看订单详情',extra:h(Space,null,h(Button,{onClick:list},'返回订单列表'),h(Button,{type:'primary',onClick:back},'查看订单详情'),o.status==='complete'&&o.policies?.length>0&&h(Button,{onClick:()=>D.navigate('policies',{order:o.no})},'查看关联保单'))}),h('div',{className:'pay-result-info'},summary,paidTx&&desc([['支付方式',o.channel],['支付时间',o.paid],['交易单号',link(paidTx.no,()=>txLink(paidTx.no))]],2)))))
 }
-Object.assign(D,{ordersState:()=>state,Orders,OrderDetail,OrderPayment,createOrder,findOrder,cancelOrder,expireOrders,useOrders,updateOrder:update,CopyNumber,ApplicantSection,OrderSection:Section,OrderCompactGrid:CompactGrid,OrderClipText:ClipText,orderDesc:desc,orderRepeat:repeat});
+Object.assign(D,{ordersState:()=>state,Orders,OrderDetail,OrderPayment,createOrder,appendEndorsementDemoOrder,findOrder,cancelOrder,expireOrders,useOrders,updateOrder:update,CopyNumber,ApplicantSection,OrderSection:Section,OrderCompactGrid:CompactGrid,OrderClipText:ClipText,orderDesc:desc,orderRepeat:repeat});
 })();

@@ -85,7 +85,7 @@ function Policies({route,params={}}){
  }).sort((a,b)=>{
   const sample={'P202612230011':0,'P202612220021':1,'P202612220018':2,'P202612270008':3,'P202612210009':4,'P202612280022':5,'P202612280024':6,'P202612280025':7,'P202612280026':8,'P202612280027':9,'P202612280028':10,'P202612280029':11,'P202612280030':12,'P202612280023':13};
   // New policies appear before the deliberately ordered representative records.
-  return (sample[a.no]??-1)-(sample[b.no]??-1)||b.issued.localeCompare(a.issued)
+  return (sample[a.no]??(a.order.endorsementDemo?100:-1))-(sample[b.no]??(b.order.endorsementDemo?100:-1))||b.issued.localeCompare(a.issued)
  }),[rows,applied]);
  const cols=[
   {title:'保单号',dataIndex:'no',width:172,render:v=>h(D.CopyNumber,{value:v,label:'保单号',onOpen:()=>setDetailNo(v)})},
