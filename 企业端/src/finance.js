@@ -92,12 +92,12 @@ const isManual=r=>r.biz==='人工充值'||r.biz==='人工扣减';
 const visibleTx=r=>!isManual(r);
 const signAmount=r=>r.status==='success'?(r.kind==='支付'?-r.amount:r.amount):r.amount;
 function txAmount(r){const amt=signAmount(r);return h('span',{className:'finance-amount tx-signed-amount'},(r.status==='success'&&amt>0?'+':'')+fmt(amt))}
-function refNode(r,onClose){return r.biz==='投保支付'&&D.findOrder?.(r.ref)?link(r.ref,()=>{onClose?.();D.navigate('order-detail',{no:r.ref})}):D.findEndorsement?.(r.ref)?link(r.ref,()=>{onClose?.();D.navigate('endorsement-detail',{no:r.ref})}):r.ref||'—'}
-function Detail({record,onClose,s,onRelation}){
+function refNode(r,onClose,onBusiness){const kind=r.biz==='投保支付'&&D.findOrder?.(r.ref)?'order':D.findEndorsement?.(r.ref)?'endorsement':null;if(!kind)return r.ref||'—';return link(r.ref,()=>{if(onBusiness){onBusiness(r.ref,kind);return}onClose?.();D.navigate(kind==='order'?'order-detail':'endorsement-detail',{no:r.ref})})}
+function Detail({record,onClose,s,onRelation,onBusiness}){
  if(!record)return null;const r=record,ledger=r.delta!==undefined,manual=isManual(r),related=ledger?(manual?null:s.tx.find(t=>t.no===r.tx)):s.ledger.find(t=>t.no===r.ledgerNo),orig=!ledger&&r.kind==='退款'?s.tx.find(t=>t.no===r.sourceTx):null;
  const fields=ledger?[
- ['明细单号',h(Space,null,r.no,link('复制',()=>copy(r.no)))],['变动类型',r.biz],['变动前余额（元）',fmt(r.before)],['变动后余额（元）',fmt(r.after)],['关联业务单号',refNode(r,onClose)],...(!manual?[['关联交易单号',related?link(related.no,()=>onRelation(related)):r.tx||'—']]:[]),['操作用户',r.operator||'—'],['操作时间',r.time],['备注',r.remark||'—',2]]:
- [['交易单号',h(Space,null,r.no,link('复制',()=>copy(r.no)))],['交易类型',r.biz],['支付方式',r.channel||'—'],['关联业务单号',refNode(r,onClose)],...(r.kind==='退款'?[['原支付交易单号',orig?link(orig.no,()=>onRelation(orig)):r.sourceTx||'—']]:[]),...(r.channel==='账户余额'&&r.status==='success'||r.biz==='在线充值'&&r.status==='success'?[['账户变动明细',related?link(related.no,()=>onRelation(related)):'—']]:[]),['操作用户',r.operator||'—'],['创建时间',r.created],['完成时间',r.completed||'—'],...(r.remark?[['备注',r.remark,2]]:[])];
+ ['明细单号',h(Space,null,r.no,link('复制',()=>copy(r.no)))],['变动类型',r.biz],['变动前余额（元）',fmt(r.before)],['变动后余额（元）',fmt(r.after)],['关联业务单号',refNode(r,onClose,onBusiness)],...(!manual?[['关联交易单号',related?link(related.no,()=>onRelation(related)):r.tx||'—']]:[]),['操作用户',r.operator||'—'],['操作时间',r.time],['备注',r.remark||'—',2]]:
+ [['交易单号',h(Space,null,r.no,link('复制',()=>copy(r.no)))],['交易类型',r.biz],['支付方式',r.channel||'—'],['关联业务单号',refNode(r,onClose,onBusiness)],...(r.kind==='退款'?[['原支付交易单号',orig?link(orig.no,()=>onRelation(orig)):r.sourceTx||'—']]:[]),...(r.channel==='账户余额'&&r.status==='success'||r.biz==='在线充值'&&r.status==='success'?[['账户变动明细',related?link(related.no,()=>onRelation(related)):'—']]:[]),['操作用户',r.operator||'—'],['创建时间',r.created],['完成时间',r.completed||'—'],...(r.remark?[['备注',r.remark,2]]:[])];
  const title=ledger?'账户变动详情':'资金交易详情';
  const amountTitle=ledger?'变动金额':r.status==='success'?'交易金额':r.kind==='退款'?'申请退款金额':'应付金额';
  return h(Modal,{title,open:true,width:680,onCancel:onClose,centered:true,className:'fund-detail-modal',footer:r.status==='pending'?h(Space,null,h(Popconfirm,{title:'确定取消本次支付？',onConfirm:()=>{closeTx(r.no);onClose()},okText:'确定',cancelText:'取消'},h(Button,null,'取消支付')),h(Button,{type:'primary',onClick:()=>{onClose();goPayment(r.no)}},'继续支付')):null},
@@ -105,6 +105,13 @@ function Detail({record,onClose,s,onRelation}){
  h(Descriptions,{column:2,bordered:false,size:'small',items:fields.map(([label,children,span],i)=>({key:i,label,children,span:span||1}))}),
  !ledger&&r.reason&&h(Alert,{className:'finance-detail-alert',type:r.status==='failed'?'warning':'info',showIcon:true,title:r.status==='failed'?(r.kind==='退款'?'退款失败原因':'失败原因'):'处理说明',description:r.reason}),
  !ledger&&r.status==='failed'&&r.kind==='退款'&&h('div',{className:'finance-help'},'如需协助，请联系平台客服：400-000-0000'));
+}
+function FundRecordDialog({no,onClose,onBusiness}){
+ const s=useFinance(),[trail,setTrail]=useState([no]),[business,setBusiness]=useState(null),current=trail[trail.length-1],record=s.tx.find(r=>r.no===current)||s.ledger.find(r=>r.no===current);
+ const close=()=>trail.length>1?setTrail(t=>t.slice(0,-1)):onClose();
+ const openBusiness=(ref,kind)=>{if(onBusiness?.(ref,kind)===true)return;setBusiness({ref,kind})};
+ return h(React.Fragment,null,record?h(Detail,{record,onClose:close,s,onRelation:r=>setTrail(t=>[...t,r.no]),onBusiness:openBusiness}):h(Modal,{title:'资金交易详情',open:true,centered:true,footer:null,onCancel:onClose},h(Result,{status:'warning',title:'交易记录不存在'})),
+ business?.kind==='order'&&h(D.OrderDetail,{params:{no:business.ref},onClose:()=>setBusiness(null)}),business?.kind==='endorsement'&&h(D.EndorsementDetail,{no:business.ref,onClose:()=>setBusiness(null)}));
 }
 function Filters({type,value,setValue,setApplied,onReset}){
  const select=(key,placeholder,opts,width)=>h(Select,{mode:'multiple',showSearch:true,allowClear:true,maxTagCount:'responsive',placeholder,value:value[key]||[],style:{width},options:opts.map(v=>typeof v==='string'?{value:v,label:v}:v),onChange:v=>setValue(o=>({...o,[key]:v}))});
@@ -204,5 +211,5 @@ function completeRefund(no,reason,manual=false){
  if(r.channel==='账户余额'){const before=balance;balance=Math.round((balance+r.amount)*100)/100;ln=newNo('MX',++seq);ledger=[{no:ln,biz:r.biz,delta:r.amount,before,after:balance,ref:r.ref,tx:r.no,operator:r.operator,time:stamp,remark:''},...ledger]}
  const success={...r,status:'success',attempts:r.attempts||0,completed:stamp,ledgerNo:ln,reason:'',resolvedFromFailure:manual&&r.status==='failed'?r.reason:r.resolvedFromFailure};save({...s,seq,balance,ledger,tx:s.tx.map(t=>t.no===no?success:t)});return success;
 }
-Object.assign(D,{Finance,FinancePayment:Payment,useFinance,available,financeState:()=>state,financeTime:time,orderAttempt,closeOrderFunds,completeOrderFunds,ensureOrderFunds,copyText:copy,batchAttempt,closeBatchFunds,completeBatchFunds,initialPayment,refundableCents,postRefunds,completeRefund,reportRefundFailure,seedRefundFailure,resolveRefund:no=>completeRefund(no,undefined,true)});
+Object.assign(D,{Finance,FundRecordDialog,FinancePayment:Payment,useFinance,available,financeState:()=>state,financeTime:time,orderAttempt,closeOrderFunds,completeOrderFunds,ensureOrderFunds,copyText:copy,batchAttempt,closeBatchFunds,completeBatchFunds,initialPayment,refundableCents,postRefunds,completeRefund,reportRefundFailure,seedRefundFailure,resolveRefund:no=>completeRefund(no,undefined,true)});
 })();

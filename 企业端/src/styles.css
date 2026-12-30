@@ -510,3 +510,31 @@
 .order-roster-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 @media(max-width:850px){.order-applicant-grid{width:min(352px,70vw)}}
 @media(max-width:600px){.order-detail-grid,.order-compact-detail .order-compact-summary{grid-template-columns:minmax(0,1fr)}}
+
+/* Reviewed policy list and detail only. */
+.policy-page .policy-review-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+.policy-page .policy-review-actions .ant-btn{width:auto;height:26px;line-height:24px;padding:0 8px!important;gap:3px;font-size:12px}
+.policy-review-actions .policy-change-button,.policy-detail-review .policy-change-button{color:#4c68c2}
+.policy-review-actions .policy-disabled-wrapper{height:26px}
+.policy-page .order-product-cell,.policy-page .order-product-name,.policy-page .order-secondary{max-width:100%;min-width:0}
+.policy-small-state.ant-btn{display:inline-flex;align-items:center;justify-content:flex-start;gap:3px;height:19px;padding:0!important;margin:0;font-size:12px;line-height:18px;color:#737d8d;white-space:nowrap}
+.policy-small-state.ant-btn:hover,.policy-small-state.ant-btn:focus-visible{color:#4c68c2!important}
+.policy-small-arrow{font-size:17px;line-height:16px;font-weight:400;display:inline-block;padding-left:1px}
+.policy-review-summary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:2px 0 13px;border-bottom:1px solid #edf0f3;margin-bottom:14px}
+.policy-summary-number{min-width:0;display:flex;flex-direction:column;gap:4px}
+.policy-summary-label{font-size:12px;line-height:18px;color:#858c98}
+.policy-summary-number .copy-number{font-size:17px;font-weight:600;line-height:24px;color:#343c49;max-width:100%}
+.policy-summary-number .copy-number-button.ant-btn{margin-left:2px}
+.policy-summary-state{display:flex;align-items:flex-end;flex-direction:column;gap:4px;flex:none}
+.policy-summary-state .order-status{font-size:13px;line-height:24px;padding:0 9px}
+.policy-detail-review .order-detail-grid{gap:9px 24px}
+.policy-detail-review .order-field-label{flex-basis:117px}
+.policy-detail-review .order-field-value .copy-number{min-width:0}
+.policy-detail-review .order-section{padding-bottom:13px;margin-bottom:14px}
+.policy-detail-review .order-section:last-of-type{padding-bottom:0;margin-bottom:0}
+.policy-detail-review .order-section-title{margin-bottom:10px}
+.policy-detail-review .policy-current-premium{color:#4c68c2;font-weight:600;font-variant-numeric:tabular-nums}
+.policy-no-attachment{color:#8b95a5;font-size:13px}
+.policy-detail-review .order-person-table .ant-table-cell,.policy-roster-modal .order-person-table .ant-table-cell{padding:6px 8px!important}
+.policy-detail-review .ant-modal-footer:empty{display:none}
+@media(max-width:600px){.policy-detail-review .order-field-label{flex-basis:106px}}
