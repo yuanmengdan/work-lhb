@@ -130,15 +130,19 @@ function expireEndorsements(){state.rows.filter(r=>r.status==='pending'&&r.expir
 function refundRows(r,s){return s.tx.filter(t=>t.ref===r.no&&t.kind==='退款')}
 function expectedRefund(r){return exitType(r.type)?r.refundAmount:!['success'].includes(r.status)||r.delta>=0?null:Math.abs(r.delta)}
 function refundProgress(r,s){
- const tx=refundRows(r,s),expected=expectedRefund(r),success=tx.filter(t=>t.status==='success').reduce((n,t)=>n+cents(t.amount),0)/100,failed=tx.filter(t=>t.status==='failed');
- return {tx,expected,success,failed,remaining:expected==null?null:Math.max(0,cents(expected)-cents(success))/100};
+ const tx=refundRows(r,s),expected=expectedRefund(r),success=tx.filter(t=>t.status==='success').reduce((n,t)=>n+cents(t.amount),0)/100,generated=tx.reduce((n,t)=>n+cents(t.amount),0)/100,failed=tx.filter(t=>t.status==='failed');
+ const missing=expected==null?0:Math.max(0,cents(expected)-cents(generated))/100;
+ // Only actual refund transactions count as generated; a completed reconciliation supersedes an old creation error.
+ const generationError=missing>0?(r.fundError||'请联系客服核实退款处理情况。'):null;
+ return {tx,expected,success,generated,failed,missing,generationError,remaining:expected==null?null:Math.max(0,cents(expected)-cents(success))/100};
 }
+function generationMessage(x){return x.generationError}
 function fundState(r,s){
  const none={label:'—',color:null};
  if(r.status==='cancelled'||r.status==='review'||r.status==='rejected')return none;
  if(!exitType(r.type)&&r.delta>0)return r.paid?{label:'已支付',color:'success'}:{label:'待支付',color:'warning'};
  const x=refundProgress(r,s);
- if(r.fundError||x.failed.length)return {label:'退款异常',color:'error',reason:r.fundError||(x.success>0?'部分退款未到账':'退款未到账')+'，请查看详情'};
+ if(x.generationError||x.failed.length)return {label:'退款异常',color:'error',reason:x.generationError?generationMessage(x):(x.success>0?'部分退款未到账':'退款未到账')+'，请查看详情'};
  if(x.expected==null||x.expected<=0)return none;
  if(x.tx.length&&x.tx.every(t=>t.status==='success')&&x.remaining===0)return {label:'已退款',color:'success'};
  return {label:'退款中',color:'processing'};
@@ -186,7 +190,7 @@ function completeExit(no,amount,options={}){
  if(!Number.isFinite(amount)||amount<0)return false;
  const allocation=exitRefundLots(p,amount),biz=r.type==='注销'?'注销退款':'退保退款',stamp=options.completed||time();
  // Insurance carrier decides the refundable amount. Never refund more than the unrefunded original funding lots.
- let refundRows=allocation.remaining||r.seed&&options.demoFundError?null:D.postRefunds(r.no,biz,allocation.splits,r.operator);
+ let refundRows=allocation.remaining?null:D.postRefunds(r.no,biz,allocation.splits,r.operator);
  const status=r.type==='注销'?'revoked':'surrendered',updated={...r,status,delta:-amount,refundAmount:amount,completed:stamp,refundTx:refundRows?.map(t=>t.no)||[],fundError:refundRows?null:'退款金额待核实，请联系客服。'};
  // Preserve the final insured roster / premium as the historical policy snapshot.
  if(refundRows)patchPolicy(p,{paymentLots:allocation.lots});
@@ -243,7 +247,7 @@ function seedRecords(){
 // Dedicated demonstration cases: each added business is connected to a real demo order,
 // policy, payment and (when applicable) original-source refund transactions.
 function seedAdditionalRecords(){
- if(state.demoCasesV1)return;
+ if(state.demoMatrixV1)return;
  const stamp='2026-12-28 14:10:00',operator='张敏';
  const people=(n,seed)=>Array.from({length:n},(_,i)=>{const birth='1993-08-'+String(i%28+1).padStart(2,'0'),sex=i%2?'女':'男';return {id:'demo-'+seed+'-'+i,name:['陈晓','王宇','周文','刘洋'][i%4],type:'身份证',number:D.rosterPeople.makeID(birth,seed+i,sex),sex,birth,phone:''}});
  const demoPolicy=(ix,{productId=1,channel='支付宝',active=false}={})=>{
@@ -253,41 +257,67 @@ function seedAdditionalRecords(){
   D.appendEndorsementDemoOrder({...o,no,product:productId,plan:0,productName:pr.name,planName:pr.plans[0].name,companyName:pr.company,count:4,amount:unit*4,start,end,days:3,period:'3 天',destination:productId===7?'日本':'四川',created:stamp,paid:'2026-12-28 14:11:00',status:'complete',channel,attemptChannel:null,note:'',operator,insured:{mode:'many',rows:people(4,100+ix*8)},policies:[{no:policyNo,issued:'2026-12-28 14:11:01',status:active?'保障中':'待生效'}],endorsementDemo:true});
   return findPolicy(policyNo);
  };
- const batch=(p,ix,type,input,{outcome='success',pay=false,channel='微信支付',close=null,normal=false}={})=>{
+ const batch=(p,ix,type,input,{outcome='success',pay=false,attempt=false,channel='微信支付',close=null,normal=false}={})=>{
   const no='BG202612289'+String(ix).padStart(3,'0');
   if(findEndorsement(no))return findEndorsement(no);
   const q=quotePolicy(p,type,input);if(q.error){console.warn('Demo endorsement',no,q.error);return null}
   const r=newRecord(p,type,q,{no,seed:true,example:!normal,created:close&&close.includes('超时')?'2026-12-28 14:15:00':time(),operator});
   if(close){if(pay)chooseBatchChannel(r.no,channel);cancelEndorsement(r.no,close);return findEndorsement(no)}
+  if(attempt&&q.delta>0)chooseBatchChannel(r.no,channel);
   if(q.delta>0&&pay){const t=chooseBatchChannel(r.no,channel),paid=t&&D.completeBatchFunds(paymentRecord(r),t.no);if(!paid)return findEndorsement(no);update(no,{paid:paid.completed,channel:paid.channel,paymentTx:paid.no,status:'processing'});setPolicyChange(r,'处理中')}
   if(outcome!=='handling'&&findEndorsement(no).status==='processing')finishEndorsement(no,outcome);
   return findEndorsement(no);
  };
- const exit=(p,ix,type,amount,outcomes=[],opts={})=>{
-  const no='BG202612289'+String(ix).padStart(3,'0');if(findEndorsement(no))return;
-  const r=newExitRecord(p,type,type==='退保'?'行程发生调整，申请整单退保。':'',{no,seed:true,example:true,operator,created:time()});
-  completeExit(r.no,amount,{outcomes,...opts});
- };
- // Pending without payment attempt, closure reason/transaction variants, and non-payment processing.
- let p=demoPolicy(1);batch(p,1,'批增',people(1,401),{close:'支付超时，批改已关闭。'});p=findPolicy(p.no);batch(p,2,'批增',people(1,402),{outcome:'handling'});
+ // Closed after a payment attempt: same transaction display as an active cancellation.
+ let p=demoPolicy(1);batch(p,1,'批增',people(1,401),{close:'支付超时，批改已关闭。',pay:true,channel:'支付宝'});
  p=demoPolicy(2);batch(p,3,'批减',[p.persons[0].id],{outcome:'handling'});
  // Replacement quote: the same person fields can produce either extra premium or refund.
  p=demoPolicy(3,{productId:7});let person=p.persons[0],birth='1964-08-08';batch(p,4,'更换被保人',[{...person,name:'许佳',birth,number:D.rosterPeople.makeID(birth,478,person.sex)}],{pay:true,outcome:'success'});
  p=findPolicy(p.no);person=p.persons[0];birth='1990-08-08';batch(p,5,'更换被保人',[{...person,name:'韩梅',birth,number:D.rosterPeople.makeID(birth,479,person.sex)}],{outcome:'success'});
- // Two original funding channels, one refund succeeds and the other fails.
+ // The confirmed matrix: restore and add only examples represented in the five business groups.
+ const exit=(p,ix,type,amount,outcomes)=>{
+  const no='BG202612289'+String(ix).padStart(3,'0');if(findEndorsement(no))return;
+  const r=newExitRecord(p,type,type==='退保'?'行程发生调整，申请整单退保。':'',{no,seed:true,example:true,operator,created:time()});completeExit(r.no,amount,{outcomes});
+ };
  p=demoPolicy(4);batch(p,6,'批增',people(1,410),{pay:true,normal:true});p=findPolicy(p.no);batch(p,7,'批减',[p.persons[0].id,p.persons.at(-1).id],{outcome:['success','failed']});
- // Revoked synchronously, with independent settlement outcomes.
+ // Replacement with additional premium, identical flow to 增保.
+ const replacement=(person,birth,serial,name)=>({...person,name,birth,number:D.rosterPeople.makeID(birth,serial,person.sex)});
+ const replaceAt=(ix,pol,opts,birth='1964-08-08')=>{
+  const q=demoPolicy(pol,{productId:7});return batch(q,ix,'更换被保人',[replacement(q.persons[0],birth,500+ix,'许佳')],opts);
+ };
+ replaceAt(17,12,{attempt:true,channel:'账户余额'}); // 待支付：关联真实演示余额冻结记录
+ replaceAt(18,13,{pay:true,outcome:'handling'});
+ replaceAt(19,14,{pay:true,close:'用户主动取消支付。',channel:'支付宝'});
+ replaceAt(20,15,{pay:true,close:'支付超时，批改已关闭。',channel:'支付宝'});
+ // Replacement with refund, including an actual split refund across two funding sources.
+ replaceAt(21,16,{outcome:'handling'},'2012-08-08');
+ replaceAt(22,17,{outcome:'processing'},'2012-08-08');
+ replaceAt(23,18,{outcome:'failed'},'2012-08-08');
+ p=demoPolicy(19,{productId:7});batch(p,24,'批增',people(1,414),{pay:true,normal:true});p=findPolicy(p.no);
+ batch(p,25,'更换被保人',[replacement(p.persons[0],'2012-08-08',525,'韩梅'),replacement(p.persons.at(-1),'2013-08-08',526,'许佳')],{outcome:['success','failed']});
+ // Same-premium replacement processing; existing normal successful record is retained.
+ p=demoPolicy(20);batch(p,26,'更换被保人',[{...p.persons[0],name:'陈晓晓'}],{outcome:'handling'});
+ // Whole-policy cancellation and assisted surrender.
  p=demoPolicy(5);exit(p,8,'注销',p.premium,['processing']);
  p=demoPolicy(6);exit(p,9,'注销',p.premium,['failed']);
  p=demoPolicy(7);batch(p,10,'批增',people(1,411),{pay:true,normal:true});p=findPolicy(p.no);exit(p,11,'注销',p.premium,['failed','success']);
- // Surrender with full failure, two separately failed transactions, zero refund and refund creation exception.
  p=demoPolicy(8,{active:true});exit(p,12,'退保',p.premium/2,['failed']);
- p=demoPolicy(9,{active:true});batch(p,13,'批增',people(1,412),{pay:true,normal:true});p=findPolicy(p.no);exit(p,14,'退保',p.premium,['failed','failed']);
- p=demoPolicy(10,{active:true});exit(p,15,'退保',0,[]);
- p=demoPolicy(11,{active:true});exit(p,16,'退保',p.premium/2,[],{demoFundError:true});
- save({...state,demoCasesV1:true});
+ save({...state,demoCasesV1:true,demoMatrixV1:true});
 }
 save(state);if(fresh)seedRecords();else{state.rows.filter(r=>r.status==='processing'&&r.type==='注销').forEach(r=>completeExit(r.no,r.requestedRefund,{...(r.seed?{outcomes:['success']}: {})}));state.rows.filter(r=>r.status==='processing'&&!r.seed&&!exitType(r.type)).forEach(r=>scheduleFinish(r.no));state.rows.filter(r=>['success','revoked','surrendered'].includes(r.status)&&!r.seed).forEach(r=>D.financeState().tx.filter(t=>t.ref===r.no&&t.kind==='退款'&&t.status==='processing').forEach(t=>scheduleRefund(t.no)))}
+// Only retire untouched, isolated mock records. Retain any policy with user-created business.
+const retiredGroups=[[9,[13,14]],[10,[15]],[11,[16]]];
+for(const [ix,recordIxs] of retiredGroups){
+ const suffix='202612289'+String(ix).padStart(3,'0'),orderNo='TB'+suffix,policyNo='P'+suffix,recordNos=recordIxs.map(n=>'BG202612289'+String(n).padStart(3,'0'));
+ const group=state.rows.filter(r=>r.orderNo===orderNo||r.policyNo===policyNo);
+ if(group.length===recordNos.length&&group.every(r=>r.seed&&recordNos.includes(r.no)&&r.orderNo===orderNo&&r.policyNo===policyNo)&&D.removeRetiredEndorsementDemoOrder(orderNo,policyNo,recordNos))save({...state,rows:state.rows.filter(r=>!recordNos.includes(r.no))});
+}
+const oldPending=findEndorsement('BG202612289002'),oldClosed=findEndorsement('BG202612289001');
+if(oldPending?.seed&&oldClosed?.seed&&oldPending.policyNo===oldClosed.policyNo&&['pending','cancelled'].includes(oldPending.status)&&!D.financeState().tx.some(t=>t.ref===oldPending.no)){
+ const p=findPolicy(oldPending.policyNo);
+ if(p?.change?.no===oldPending.no){patchPolicy(p,{change:{no:oldClosed.no,type:oldClosed.type,status:'已关闭'}});save({...state,rows:state.rows.filter(r=>r.no!==oldPending.no)});}
+}
+if(oldClosed?.seed)D.ensureDemoClosedBatch(oldClosed);
 seedAdditionalRecords();expireEndorsements();setInterval(expireEndorsements,1000);
 const openRecord=no=>{const p=D.readRoute().params;D.navigate('endorsement-detail',{no,...(p.policy?{policy:p.policy}:{}),...(p.status?{status:p.status}:{})})},openPayment=no=>D.navigate('endorsement-payment',{no}),backPolicies=()=>D.navigate('policies'),openPolicy=no=>D.navigate('policy-detail',{no}),txLink=no=>D.navigate('finance',{tab:'tx',no});
 const dt=v=>v?h('span',{className:'finance-datetime'},v.slice(0,10),h('br'),v.slice(11)):'—';
@@ -343,14 +373,14 @@ function EndorsementApply({params}){
  h(QuotePanel,{r,type,quote,working,started:input.length>0,onSubmit:submit,onCancel:back}))
 }
 function EndorsementPayment({params}){
- const {rows}=useEndorsements(),r=rows.find(x=>x.no===params.no),s=D.useFinance(),[tick,setTick]=useState(now()),[channel,setChannel]=useState(()=>findEndorsement(params.no)?.channel||null),[qr,setQR]=useState(null),[checking,setChecking]=useState(false),[error,setError]=useState('');
+ const {rows}=useEndorsements(),r=rows.find(x=>x.no===params.no),s=D.useFinance(),[tick,setTick]=useState(now()),[channel,setChannel]=useState(()=>findEndorsement(params.no)?.channel||null),[qr,setQR]=useState(null),[checking,setChecking]=useState(false),[error,setError]=useState(''),[policyNo,setPolicyNo]=useState(null),[fundNo,setFundNo]=useState(null);
  useEffect(()=>{const id=setInterval(()=>{setTick(now());expireEndorsements()},1000);return()=>clearInterval(id)},[]);
  const back=()=>openRecord(params.no);
  if(!r)return h('main',{className:'finance-page'},h(Result,{status:'warning',title:'批改记录不存在',extra:h(Button,{onClick:backPolicies},'返回保单管理')}));
  const pending=r.status==='pending',attempt=s.tx.find(t=>t.ref===r.no&&t.biz==='批改补费'&&t.status==='pending'),own=(s.frozen||[]).find(x=>x.no===r.no),available=D.available(s),insufficient=available+(own?.amount||0)<r.delta,currentQR=qr||(attempt&&attempt.channel!=='账户余额'&&attempt.channel===channel?attempt.no:null),hasQR=currentQR&&attempt?.no===currentQR&&attempt.channel===channel&&pending;
  function start(){if(!pending||!channel||checking)return;setError('');const tr=chooseBatchChannel(r.no,channel);if(!tr){setError(channel==='账户余额'?'当前可用余额不足，请选择其他支付方式。':'支付已结束，请查看批改详情。');return}if(channel==='账户余额'){setChecking(true);setTimeout(()=>{if(!payEndorsement(r.no,tr.no)){D.closeBatchFunds(r.no,'余额支付未完成');if(findEndorsement(r.no)?.status==='pending')update(r.no,{channel:null});setError('支付未完成，请重新选择支付方式。')}setChecking(false)},650)}else setQR(tr.no)}
  function confirm(no){if(checking)return;setChecking(true);setError('');setTimeout(()=>{if(!payEndorsement(r.no,no))setError('支付未完成，请确认当前状态。');setChecking(false)},650)}
- const summary=desc([['批改单号',r.no],['关联保单',link(r.policyNo,()=>openPolicy(r.policyNo))],['保险产品',r.productName],['批改类型',r.type],['批改人数',r.changes.length+' 人'],['操作用户',r.operator]],2);
+ const summary=desc([['业务单号',h(D.CopyNumber,{value:r.no,label:'业务单号'})],['关联保单',h(D.CopyNumber,{value:r.policyNo,label:'保单号',onOpen:()=>setPolicyNo(r.policyNo)})],['保险产品',r.productName],['批改类型',r.type],['批改人数',r.changes.length+' 人'],['操作用户',r.operator]],2);
  return h('main',{className:'finance-page payment-page order-payment-page'},h('nav',{className:'detail-breadcrumb'},link('批改及退保记录',()=>D.navigate('endorsements')),h('span',null,' / 批改支付')),h('h1',{className:'finance-title'},'批改支付'),
  h('section',{className:'finance-pay-card order-payment-card'},pending?h(React.Fragment,null,
  h('div',{className:'pay-order-top'},h('div',null,h('div',{className:'pay-caption'},'应付金额（元）'),h('strong',{className:'pay-big'},'¥ '+fmt(r.delta))),h('div',{className:'pay-deadline'},'请在 ',h('strong',null,countDown(r.expires,tick)),' 内完成支付')),h('div',{className:'pay-order-info'},summary),h('div',{className:'order-payment-method-title'},'选择支付方式'),
@@ -358,25 +388,35 @@ function EndorsementPayment({params}){
  error&&h(Alert,{type:'warning',showIcon:true,title:error,className:'order-payment-alert'}),
  hasQR?h('div',{className:'pay-qr-area order-qr'},h('div',{className:'pay-channel-title'},channel==='微信支付'?'微信扫码支付':'支付宝扫码支付'),h('button',{className:'pay-qr-button',type:'button','aria-label':'扫码支付',disabled:checking,onClick:()=>confirm(currentQR)},h(QRCode,{value:'https://example.invalid/lhb/endorsement/'+encodeURIComponent(currentQR),size:204,bordered:false})),h('p',null,'请使用'+(channel==='微信支付'?'微信':'支付宝')+'扫描二维码'),h(Button,{type:'primary',loading:checking,onClick:()=>confirm(currentQR)},'我已支付')):h('div',{className:'order-pay-submit'},h(Button,{type:'primary',size:'large',disabled:!channel||channel==='账户余额'&&insufficient,loading:checking,onClick:start},'立即支付 ¥ '+fmt(r.delta))),
  h('div',{className:'order-pay-bottom'},link('返回批改详情',back),h(CancelPayment,{r,small:true})))
- :h(React.Fragment,null,h(Result,{status:r.status==='cancelled'?'warning':'success',title:r.status==='cancelled'?'批改已关闭':'支付成功',subTitle:r.status==='cancelled'?r.reason:r.status==='success'?'批改成功':'正在办理批改，请耐心等待。',extra:h(Space,null,h(Button,{onClick:()=>openPolicy(r.policyNo)},'查看保单'),h(Button,{type:'primary',onClick:back},'查看批改详情'))}),h('div',{className:'pay-result-info'},summary,desc([['支付方式',r.channel],['支付时间',r.paid],['交易单号',r.paymentTx?link(r.paymentTx,()=>txLink(r.paymentTx)):'—']],2)))))
+ :h(React.Fragment,null,h(Result,{status:r.status==='cancelled'?'warning':'success',title:r.status==='cancelled'?'批改已关闭':'支付成功',subTitle:r.status==='cancelled'?r.reason:r.status==='success'?'批改成功':'正在办理批改，请耐心等待。',extra:h(Space,null,h(Button,{onClick:()=>openPolicy(r.policyNo)},'查看保单'),h(Button,{type:'primary',onClick:back},'查看批改详情'))}),h('div',{className:'pay-result-info'},summary,desc([['支付方式',r.channel],['支付时间',r.paid],['交易单号',h(D.CopyNumber,{value:r.paymentTx,label:'交易单号',onOpen:r.paymentTx?()=>setFundNo(r.paymentTx):undefined})]],2)))),policyNo&&h(D.PolicyDetail,{key:policyNo,no:policyNo,onClose:()=>setPolicyNo(null)}),fundNo&&h(D.FundRecordDialog,{key:fundNo,no:fundNo,onClose:()=>setFundNo(null)}))
 }
-const sampleOrder=['BG202612289002','BG202612280014','BG202612280005','BG202612289003','BG202612240080','BG202612289004','BG202612280015','BG202612289005','BG202612280017','BG202612280018','BG202612280019','BG202612289007','BG202612280016','BG202612289001','BG202612290020','BG202612289008','BG202612289009','BG202612289011','BG202612290021','BG202612290022','BG202612290024','BG202612290023','BG202612260013','BG202612289012','BG202612289014','BG202612289015','BG202612289016'];
+// Example order follows the user-confirmed business/status matrix exactly.
+const sampleOrder=[
+ 'BG202612280014','BG202612280005','BG202612240080','BG202612280016','BG202612289001',
+ 'BG202612289003','BG202612280018','BG202612280017','BG202612280019','BG202612289007',
+ 'BG202612289017','BG202612289018','BG202612289004','BG202612289019','BG202612289020',
+ 'BG202612289021','BG202612289022','BG202612289005','BG202612289023','BG202612289025',
+ 'BG202612289026','BG202612280015',
+ 'BG202612289008','BG202612290020','BG202612289009','BG202612289011',
+ 'BG202612290021','BG202612290023','BG202612290024','BG202612289012','BG202612260013','BG202612290022'
+];
 function sampleRank(r){const i=sampleOrder.indexOf(r.no);return i>=0?i:r.seed?1000:-1}
 function sampleName(r,s){
  if(!sampleOrder.includes(r.no))return '';
  const f=fundState(r,s).label,x=refundProgress(r,s);
  let scene;
- if(r.status==='pending')scene=s.tx.some(t=>t.ref===r.no&&t.status==='pending')?'已发起支付 - 待支付':'未发起支付 - 待支付';
- else if(r.status==='cancelled')scene=r.reason?.includes('超时')?'支付超时关闭':'主动取消关闭';
- else if(r.status==='processing')scene=f==='已支付'?'已补费待批改':'无需支付待批改';
- else if(r.status==='review')scene='申请待处理';
- else if(r.status==='rejected')scene='申请失败';
- else if(f==='退款异常')scene=r.fundError?'退款交易未生成':x.failed.length<x.tx.length?'部分退款失败':x.failed.length>1?'多笔退款均失败':'全部退款失败';
- else if(f==='已退款')scene='退费成功';
+ if(r.status==='pending')scene='待支付';
+ else if(r.status==='cancelled')scene=r.reason?.includes('超时')?'支付超时':'主动取消';
+ else if(r.status==='processing')scene=f==='已支付'?'处理中（已支付）':'处理中';
+ else if(r.status==='review')scene='待处理';
+ else if(r.status==='rejected')scene='退保失败';
+ else if(f==='退款异常')scene=x.generationError?'退款异常':x.failed.length<x.tx.length?'部分退款失败':'全部退款失败';
+ else if(f==='已退款')scene='已退款';
  else if(f==='退款中')scene='退款中';
- else if(f==='已支付')scene='补费成功';
- else scene=exitType(r.type)?'无需退款':'保费无变化';
- return r.type+' - '+scene.replaceAll('，',' - ');
+ else if(f==='已支付')scene='批改成功';
+ else scene='批改成功';
+ const direction=r.type==='更换被保人'?(r.delta>0?' - 补费':r.delta<0?' - 退费':' - 保费无变化'):'';
+ return r.type+direction+' - '+scene;
 }
 function SampleNote({r,s}){const scene=sampleName(r,s);if(!scene)return null;const label='示例 · '+scene;return h(Tooltip,{title:label,overlayStyle:{maxWidth:320}},h('div',{className:'endorse-example'},label))}
 function RecordActions({r}){return r.status==='pending'?h('div',{className:'endorse-list-actions'},h(Button,{type:'primary',size:'small',onClick:()=>openPayment(r.no)},'继续支付'),h(CancelPayment,{r,small:true,asButton:true})):h('span',{className:'order-secondary'},'—')}
@@ -387,11 +427,11 @@ function Endorsements({params={},route}){
  useEffect(()=>{if(route==='endorsements'&&(params.policy||params.status)){const f={...(params.policy?{q:params.policy}:{}),...(params.status?{status:tabParam(params.status)}:{})};setDraft(f);setApplied(f);setPage(1)}},[params.policy,params.status,route]);
  const set=(k,v)=>setDraft(old=>({...old,[k]:v})),query=()=>{setApplied({...draft});setPage(1)},clear=()=>{setDraft({});setApplied({});setPage(1)};
  const counts=Object.fromEntries(statusTabs.map(([k])=>[k,k?rows.filter(r=>tabFor(r,s)===k).length:rows.length]));
- const list=rows.filter(r=>(!applied.q||[r.no,r.policyNo,r.orderNo,r.productName].some(v=>String(v||'').toLowerCase().includes(applied.q.trim().toLowerCase())))&&(!applied.status||tabFor(r,s)===applied.status)&&(!applied.type?.length||applied.type.includes(r.type))&&(!applied.fund?.length||applied.fund.includes(fundState(r,s).label))&&(!applied.operator?.length||applied.operator.includes(r.operator))&&(!applied.date?.[0]||!dayjs(r.created).isBefore(applied.date[0],'day'))&&(!applied.date?.[1]||!dayjs(r.created).isAfter(applied.date[1],'day'))).sort((a,b)=>(sampleRank(a)-sampleRank(b))||b.created.localeCompare(a.created));
+ const list=rows.filter(r=>(!applied.q||[r.no,r.policyNo,r.orderNo,r.productName].some(v=>String(v||'').toLowerCase().includes(applied.q.trim().toLowerCase())))&&(!applied.status||tabFor(r,s)===applied.status)&&(!applied.type?.length||applied.type.includes(r.type))&&(!applied.fund?.length||applied.fund.includes(fundState(r,s).label))&&(!applied.operator?.length||applied.operator.includes(r.operator))&&D.withinTimestampRange(r.created,applied.date)).sort((a,b)=>(sampleRank(a)-sampleRank(b))||b.created.localeCompare(a.created));
  const select=(key,label,opts,width)=>h(Select,{mode:'multiple',allowClear:true,showSearch:true,maxTagCount:'responsive',placeholder:label,value:draft[key]||[],style:{width},options:opts.map(v=>({value:v,label:v})),onChange:v=>set(key,v)});
  const cols=[
  {title:'业务单号',dataIndex:'no',width:163,render:(v,r)=>h('div',{className:'endorse-no-cell'},h(D.CopyNumber,{value:v,label:'业务单号',onOpen:()=>setRecordNo(v)}),h(SampleNote,{r,s}))},
- {title:'关联保单号',dataIndex:'policyNo',width:152,render:v=>link(v,()=>setPolicyNo(v))},
+ {title:'关联保单号',dataIndex:'policyNo',width:176,render:v=>h(D.CopyNumber,{value:v,label:'保单号',onOpen:()=>setPolicyNo(v)})},
  {title:'业务类型',dataIndex:'type',width:90},
  {title:'保费变动（元）',dataIndex:'delta',width:106,render:v=>h('span',{className:'finance-amount'},deltaText(v))},
  {title:'业务状态',dataIndex:'status',width:91,render:(_,r)=>businessTag(r)},
@@ -401,7 +441,7 @@ function Endorsements({params={},route}){
  {title:'操作',key:'actions',width:173,render:(_,r)=>h(RecordActions,{r})}
  ];
  return h('main',{className:'finance-page order-page shop-orders endorsement-list-page'},h('h1',{className:'finance-title'},'批改及退保记录'),h('section',{className:'order-filter-panel'},h('div',{className:'order-status-filters shop-status-filters'},statusTabs.map(([key,label])=>[key,label,counts[key]]).map(([key,label,count])=>h(Button,{key,type:'text',className:(applied.status||'')===key?'active':'',onClick:()=>{setDraft(d=>({...d,status:key||undefined}));setApplied(d=>({...d,status:key||undefined}));setPage(1)}},label,h('span',{className:'order-status-count'},count)))),
- h('div',{className:'finance-filters order-filters'},h(Input,{allowClear:true,value:draft.q||'',placeholder:'业务单号/保单号/订单编号/产品名称',style:{width:280},onChange:e=>set('q',e.target.value),onPressEnter:query}),select('type','业务类型',TYPES,130),select('fund','资金状态',['待支付','已支付','退款中','已退款','退款异常'],132),select('operator','操作用户',D.accountNames,125),h(DatePicker.RangePicker,{placeholder:['申请开始日期','申请结束日期'],value:draft.date||null,onChange:v=>set('date',v),style:{width:235}}),h(Button,{type:'primary',onClick:query},'查询'),h(Button,{onClick:clear},'重置'))),
+ h('div',{className:'finance-filters order-filters'},h(Input,{allowClear:true,value:draft.q||'',placeholder:'业务单号/保单号/订单编号/产品名称',style:{width:280},onChange:e=>set('q',e.target.value),onPressEnter:query}),select('type','业务类型',TYPES,130),select('fund','资金状态',['待支付','已支付','退款中','已退款','退款异常'],132),select('operator','操作用户',D.accountNames,125),h(DatePicker.RangePicker,{...D.timestampRangeProps('申请时间'),value:draft.date||null,onChange:v=>set('date',v),style:{width:336}}),h(Button,{type:'primary',onClick:query},'查询'),h(Button,{onClick:clear},'重置'))),
  h('section',{className:'finance-records order-records'},h(Table,{rowKey:'no',className:'finance-table order-table',tableLayout:'fixed',size:'small',columns:cols,dataSource:list,scroll:{x:1112},locale:{emptyText:'暂无符合条件的记录'},pagination:{current:page,pageSize:size,total:list.length,showSizeChanger:true,pageSizeOptions:[10,20,50],showTotal:n=>'共 '+n+' 条',onChange:(p,n)=>{setPage(p);setSize(n)}}})),actualRecord&&h(EndorsementDetail,{key:actualRecord,no:actualRecord,onClose:closeRecord}),policyNo&&h(D.PolicyDetail,{key:policyNo,no:policyNo,onClose:()=>setPolicyNo(null)}))
 }
 function ChangePeople({r}){
@@ -409,29 +449,36 @@ function ChangePeople({r}){
  const cols=r.type==='更换被保人'?[{title:'序号',dataIndex:'i',width:50},{title:'原被保险人',dataIndex:'before',render:personText},{title:'更换后被保险人',dataIndex:'after',render:personText},{title:'保费变动（元）',width:115,render:(_,x)=>sign(x.deltaCents/100)}]:[{title:'序号',dataIndex:'i',width:50},{title:'姓名',render:(_,x)=>x.person.name,width:110},{title:'证件类型',render:(_,x)=>x.person.type,width:90},{title:'证件号码',render:(_,x)=>x.person.number,width:168},{title:'性别',render:(_,x)=>dash(x.person.sex),width:65},{title:'出生日期',render:(_,x)=>dash(x.person.birth),width:112},{title:'保费变动（元）',width:112,render:(_,x)=>sign(x.deltaCents/100)}];
  return h(Table,{rowKey:'key',size:'small',className:'finance-table order-person-table',columns:cols,dataSource:rows,scroll:{x:r.type==='更换被保人'?680:747},pagination:rows.length>5?{defaultPageSize:5,showSizeChanger:true,pageSizeOptions:[5,10,20,50],showTotal:n=>'共 '+n+' 人'}:false})
 }
+// All short fields take one third of the row; only genuinely long reason text spans the full row.
+function detailFields(fields){
+ return h(antd.Row,{className:'endorse-detail-fields',gutter:[18,8]},...fields.map(([label,value,span=1],i)=>h(antd.Col,{key:i,xs:24,sm:span===3?24:12,lg:span===3?24:8},h('div',{className:'endorse-detail-field'+(span===3?' endorse-detail-field-long':'')},h('span',{className:'endorse-field-label'},label),h('div',{className:'endorse-field-value'},span===3?h('span',{className:'endorse-field-long-text'},dash(value)):React.isValidElement(value)?value:h(D.OrderClipText,{value}))))))
+}
+function emptyFundsText(r,x){
+ return x.generationError?null:'暂无资金交易记录';
+}
 function EndorsementDetail({no,onClose,onPolicy}){
  const {rows}=useEndorsements(),r=rows.find(x=>x.no===no),s=D.useFinance(),[tick,setTick]=useState(now()),[policyNo,setPolicyNo]=useState(null),[orderNo,setOrderNo]=useState(null),[fundNo,setFundNo]=useState(null);
  useEffect(()=>{const id=setInterval(()=>setTick(now()),1000);return()=>clearInterval(id)},[]);
  if(!r)return h(Modal,{title:'批改详情',open:true,centered:true,footer:null,onCancel:onClose},h(Result,{status:'warning',title:'批改记录不存在'}));
- const f=fundState(r,s),tx=s.tx.filter(t=>t.ref===r.no&&['批改补费','批改退费','注销退款','退保退款'].includes(t.biz)),pending=r.status==='pending',refund=refundProgress(r,s);
+ const tx=s.tx.filter(t=>t.ref===r.no&&['批改补费','批改退费','注销退款','退保退款'].includes(t.biz)&&D.visibleFundTransaction(t)),pending=r.status==='pending',refund=refundProgress(r,s),batchComplete=r.status==='success',emptyText=emptyFundsText(r,refund);
  const metric=(label,value)=>h('div',{className:'endorse-summary-metric'},h('span',{className:'endorse-summary-label'},label),h('div',{className:'endorse-summary-value'},value));
- const stateBlocks=h('div',{className:'endorse-summary'},metric('业务状态',businessTag(r)),metric('资金状态',h(React.Fragment,null,fundsTag(r,s),pending&&h('span',{className:'order-card-note'},'剩余 ',h('strong',{className:'order-countdown'},countDown(r.expires,tick))))),metric(exitType(r.type)?'应退金额（元）':'保费变动（元）',h('strong',{className:'endorse-summary-amount'},exitType(r.type)?(r.refundAmount==null?'—':fmt(r.refundAmount)):deltaText(r.delta))));
- const txCols=[{title:'交易单号',dataIndex:'no',width:142,render:v=>link(v,()=>setFundNo(v))},{title:'交易类型',dataIndex:'biz',width:98},{title:'支付方式',dataIndex:'channel',width:90},{title:'交易金额（元）',dataIndex:'amount',width:105,render:fmt},{title:'原支付交易单号',dataIndex:'sourceTx',width:142,render:v=>v?link(v,()=>setFundNo(v)):'—'},{title:'交易状态',dataIndex:'status',width:155,render:(v,x)=>h('div',{className:'endorse-tx-state'},h(Tag,{color:{pending:'warning',processing:'processing',success:'success',failed:'error',closed:'default'}[v]},v==='success'?(x.kind==='退款'?'已退款':'已支付'):v==='processing'?(x.kind==='退款'?'退款中':'处理中'):v==='failed'?'退款失败':v==='closed'?'已关闭':'待支付'),['failed','closed'].includes(v)&&x.reason&&h(Tooltip,{title:x.reason,overlayStyle:{maxWidth:320}},h('span',{className:'endorse-tx-reason'},x.reason)))},{title:'完成时间',dataIndex:'completed',width:110,render:dt}];
+ const stateBlocks=h('div',{className:'endorse-summary fund-detail-head'},metric('业务状态',businessTag(r)),metric('资金状态',h(React.Fragment,null,fundsTag(r,s),pending&&h('span',{className:'order-card-note'},'剩余 ',h('strong',{className:'order-countdown'},countDown(r.expires,tick))))),metric(exitType(r.type)?'应退金额（元）':batchComplete?'保费变动（元）':'预计保费变动（元）',h('strong',{className:'endorse-summary-amount'},exitType(r.type)?(r.refundAmount==null?'—':fmt(r.refundAmount)):deltaText(r.delta))));
+ const txCols=[{title:'交易单号',dataIndex:'no',width:169,render:v=>h(D.CopyNumber,{value:v,label:'交易单号',onOpen:()=>setFundNo(v)})},{title:'交易类型',dataIndex:'biz',width:98},{title:'交易方式',dataIndex:'channel',width:90},{title:'交易金额（元）',dataIndex:'amount',width:105,render:(_,x)=>D.txAmount(x)},{title:'原支付交易单号',dataIndex:'sourceTx',width:169,render:v=>h(D.CopyNumber,{value:v,label:'原支付交易单号',onOpen:v&&s.tx.some(t=>t.no===v)?()=>setFundNo(v):undefined})},{title:'交易状态',dataIndex:'status',width:155,render:(v,x)=>h('div',{className:'endorse-tx-state'},D.transactionStatusTag(x),v==='failed'&&x.reason&&h(Tooltip,{title:x.reason,overlayStyle:{maxWidth:320}},h('span',{className:'endorse-tx-reason'},x.reason)))},{title:'完成时间',dataIndex:'completed',width:110,render:dt}];
  const footer=pending?h(Space,null,h(CancelPayment,{r}),h(Button,{type:'primary',onClick:()=>openPayment(r.no)},'继续支付')):null;
  return h(React.Fragment,null,h(Modal,{title:exitType(r.type)?r.type+'详情':'批改详情',open:true,onCancel:onClose,centered:true,width:1040,footer,className:'order-detail-modal endorsement-detail-modal',styles:{body:{maxHeight:'calc(100vh - 212px)',overflowY:'auto',paddingInlineEnd:6}}},stateBlocks,
- h(section,{title:'业务信息'},desc([['业务单号',h(D.CopyNumber,{value:r.no,label:'业务单号'})],['关联保单',h(D.CopyNumber,{value:r.policyNo,label:'保单号',onOpen:()=>onPolicy?onPolicy(r.policyNo):setPolicyNo(r.policyNo)})],['业务类型',r.type],['保险产品',r.productName],['保障方案',r.planName],['操作用户',r.operator],['申请时间',r.created],[r.status==='cancelled'?'关闭时间':'完成时间',r.completed],['关联订单',link(r.orderNo,()=>setOrderNo(r.orderNo))],...(r.status==='cancelled'&&r.reason?[['关闭原因',r.reason,3]]:[]),...(r.status==='rejected'&&r.feedback?[['失败原因',r.feedback,3]]:[]) ])),
- exitType(r.type)?h(section,{title:r.type==='注销'?'注销信息':'退保申请信息'},desc([['保障期限',r.coverageStart+' 至 '+r.coverageEnd,2],['涉及被保人数',r.beforeCount+' 人'],['保单保费（元）',fmt(r.beforePremium)],...(r.type==='注销'?[['预计退款金额（元）',r.requestedRefund==null?'—':fmt(r.requestedRefund)]]:[]),...(r.type==='退保'?[['退保原因',r.applyReason,3]]:[])])):h(section,{title:'批改信息'},desc([['原被保人数',r.beforeCount+' 人'],['批改人数',r.changes.length+' 人'],['批改后人数',r.afterCount+' 人'],['原保费（元）',fmt(r.beforePremium)],['保费变动（元）',sign(r.delta)],['批改后保费（元）',fmt(r.afterPremium)]])),
+ h(section,{title:'业务信息'},detailFields([['业务单号',h(D.CopyNumber,{value:r.no,label:'业务单号'})],['关联保单',h(D.CopyNumber,{value:r.policyNo,label:'保单号',onOpen:()=>onPolicy?onPolicy(r.policyNo):setPolicyNo(r.policyNo)})],['业务类型',r.type],['保险产品',r.productName],['保障方案',r.planName],['操作用户',r.operator],['申请时间',r.created],[r.status==='cancelled'?'关闭时间':'完成时间',r.completed],['关联订单',h(D.CopyNumber,{value:r.orderNo,label:'订单编号',onOpen:()=>setOrderNo(r.orderNo)})],...(r.status==='cancelled'&&r.reason?[['关闭原因',r.reason,3]]:[]),...(r.status==='rejected'&&r.feedback?[['失败原因',r.feedback,3]]:[]) ])),
+ exitType(r.type)?h(section,{title:r.type==='注销'?'注销信息':'退保信息'},detailFields([['保障期限',r.coverageStart&&r.coverageEnd?r.coverageStart+' 至 '+r.coverageEnd:'—'],['涉及被保人数',r.beforeCount+' 人'],['保单保费（元）',fmt(r.beforePremium)],...(r.type==='注销'?[['预计退款金额（元）',r.requestedRefund==null?'—':fmt(r.requestedRefund)]]:[]),...(r.type==='退保'?[['退保原因',r.applyReason,3]]:[])])):h(section,{title:'批改信息'},detailFields([['原被保人数',r.beforeCount+' 人'],['批改人数',r.changes.length+' 人'],[batchComplete?'批改后人数':'预计人数',r.afterCount+' 人'],['原保费（元）',fmt(r.beforePremium)],[batchComplete?'保费变动（元）':'预计保费变动（元）',sign(r.delta)],[batchComplete?'批改后保费（元）':'预计保费（元）',fmt(r.afterPremium)]])),
  !exitType(r.type)&&h(section,{title:r.type==='批增'?'新增被保险人':r.type==='批减'?'批减被保险人':'更换被保险人',extra:h('span',{className:'order-secondary'},'共 '+r.changes.length+' 人')},h(ChangePeople,{r})),
  h(section,{title:'资金交易记录'},refund.expected>0&&h('div',{className:'endorse-refund-summary compact'},h('span',null,'应退金额 ',h('strong',null,fmt(refund.expected)+' 元')),h('span',null,'已到账金额 ',h('strong',null,fmt(refund.success)+' 元')),h('span',null,'未到账金额 ',h('strong',null,fmt(refund.remaining)+' 元'))),
- r.fundError&&h('div',{className:'endorse-fund-error'},h(Tag,{color:'error'},'退款异常'),r.fundError),
- tx.length?h(Table,{rowKey:'no',size:'small',columns:txCols,dataSource:tx,className:'finance-table endorse-tx-table',scroll:{x:842},pagination:false}):h('div',{className:'order-secondary'},r.fundError?'尚未生成退款交易记录':r.status==='cancelled'?'本次批改已关闭，无实际资金交易。':pending?'尚未产生支付记录。':r.delta===0?(exitType(r.type)?'本次业务无退款金额。':'本次批改保费未发生变化，无资金交易。'):r.status==='rejected'?'退保未成功，未产生退款。':r.status==='review'?'尚未产生退款记录。':'暂无资金交易记录。'))),
+ refund.generationError&&h('div',{className:'endorse-fund-error'},h('span',{className:'endorse-fund-error-label'},'退款异常：'),h('span',null,refund.generationError)),
+ tx.length?h(Table,{rowKey:'no',size:'small',columns:txCols,dataSource:tx,className:'finance-table endorse-tx-table',scroll:{x:896},pagination:false}):emptyText&&h('div',{className:'order-secondary endorse-empty-fund'},emptyText))),
 
  policyNo&&h(D.PolicyDetail,{key:policyNo,no:policyNo,onClose:()=>setPolicyNo(null),onChange:recordNo=>{if(recordNo===r.no){setPolicyNo(null);return true}return false}}),
- orderNo&&h(D.OrderDetail,{params:{no:orderNo},onClose:()=>setOrderNo(null),onPolicy:linked=>{setOrderNo(null);if(onPolicy)onPolicy(linked);else setPolicyNo(linked)}}),
+ orderNo&&h(D.OrderDetail,{params:{no:orderNo},onClose:()=>setOrderNo(null)}),
  fundNo&&D.FundRecordDialog&&h(D.FundRecordDialog,{no:fundNo,onClose:()=>setFundNo(null),onBusiness:(ref,kind)=>{if(kind==='endorsement'&&ref===r.no){setFundNo(null);return true}return false}}));
 }
 function EndorsementHistory({policyNo,onOpen=openRecord}){const {rows}=useEndorsements(),s=D.useFinance(),list=rows.filter(r=>r.policyNo===policyNo).sort((a,b)=>b.created.localeCompare(a.created));if(!list.length)return null;
- const cols=[{title:'业务单号',dataIndex:'no',width:155,render:v=>link(v,()=>onOpen(v))},{title:'业务类型',dataIndex:'type',width:100},{title:'保费变动（元）',dataIndex:'delta',width:112,render:deltaText},{title:'业务状态',width:92,render:(_,r)=>businessTag(r)},{title:'资金状态',width:92,render:(_,r)=>fundsTag(r,s)},{title:'申请时间',dataIndex:'created',width:130,render:dt},{title:'操作用户',dataIndex:'operator',width:85}];
+ const cols=[{title:'业务单号',dataIndex:'no',width:175,render:v=>h(D.CopyNumber,{value:v,label:'业务单号',onOpen:()=>onOpen(v)})},{title:'业务类型',dataIndex:'type',width:100},{title:'保费变动（元）',dataIndex:'delta',width:112,render:deltaText},{title:'业务状态',width:92,render:(_,r)=>businessTag(r)},{title:'资金状态',width:92,render:(_,r)=>fundsTag(r,s)},{title:'申请时间',dataIndex:'created',width:130,render:dt},{title:'操作用户',dataIndex:'operator',width:85}];
  return h(section,{title:'保单变更记录',extra:link('查看全部',()=>D.navigate('endorsements',{policy:policyNo}))},h(Table,{rowKey:'no',size:'small',className:'finance-table order-person-table',dataSource:list.slice(0,5),columns:cols,scroll:{x:766},pagination:false}))
 }
 Object.assign(D,{findPolicy,policyLots,quotePolicy,createEndorsement,findEndorsement,useEndorsements,chooseBatchChannel,payEndorsement,cancelEndorsement,expireEndorsements,Endorsements,EndorsementDetail,EndorsementApply,EndorsementPayment,EndorsementHistory,endorsementFundState:fundState,finishEndorsement,PolicyExitModal,createExit,completeExit,rejectExit,exitRefundLots});

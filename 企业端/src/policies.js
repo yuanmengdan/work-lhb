@@ -74,14 +74,13 @@ function Policies({route,params={}}){
  const rows=usePolicies(),initial=params.order?{q:params.order}:{},[draft,setDraft]=useState(initial),[applied,setApplied]=useState(initial),[page,setPage]=useState(1),[size,setSize]=useState(20),[detailNo,setDetailNo]=useState(null),[changeNo,setChangeNo]=useState(null),[exit,setExit]=useState(null);
  const localDetail=route==='policy-detail'?params.no:detailNo;
  const closeLocalDetail=()=>{setDetailNo(null);if(route==='policy-detail')D.navigate('policies',params.order?{order:params.order}:{})};
- const showPolicyFromRecord=no=>{setChangeNo(null);setDetailNo(no)};
  const finishExit=recordNo=>{setExit(null);setChangeNo(recordNo)};
  React.useEffect(()=>{if(route==='policies'&&params.order){setDraft({q:params.order});setApplied({q:params.order});setPage(1)}},[params.order,route]);
  const set=(k,v)=>setDraft(old=>({...old,[k]:v})),query=()=>{setApplied({...draft});setPage(1)},clear=()=>{setDraft({});setApplied({});setPage(1)};
  const counts=Object.fromEntries(STATUS.map(k=>[k,rows.filter(r=>r.status===k).length]));
  const filtered=useMemo(()=>rows.filter(r=>{
   let q=(applied.q||'').trim().toLowerCase();const o=r.order;
-  return (!q||[r.no,r.orderNo,pname(o),...r.persons.flatMap(p=>[p.name,p.number])].some(v=>String(v||'').toLowerCase().includes(q)))&&(!applied.status||r.status===applied.status)&&(!applied.issued?.[0]||!dayjs(r.issued).isBefore(applied.issued[0],'day'))&&(!applied.issued?.[1]||!dayjs(r.issued).isAfter(applied.issued[1],'day'))&&(!applied.start?.[0]||!dayjs(o.start).isBefore(applied.start[0],'day'))&&(!applied.start?.[1]||!dayjs(o.start).isAfter(applied.start[1],'day'))
+  return (!q||[r.no,r.orderNo,pname(o),...r.persons.flatMap(p=>[p.name,p.number])].some(v=>String(v||'').toLowerCase().includes(q)))&&(!applied.status||r.status===applied.status)&&D.withinTimestampRange(r.issued,applied.issued)&&(!applied.start?.[0]||!dayjs(o.start).isBefore(applied.start[0],'day'))&&(!applied.start?.[1]||!dayjs(o.start).isAfter(applied.start[1],'day'))
  }).sort((a,b)=>{
   const sample={'P202612230011':0,'P202612220021':1,'P202612220018':2,'P202612270008':3,'P202612210009':4,'P202612280022':5,'P202612280024':6,'P202612280025':7,'P202612280026':8,'P202612280027':9,'P202612280028':10,'P202612280029':11,'P202612280030':12,'P202612280023':13};
   // New policies appear before the deliberately ordered representative records.
@@ -101,11 +100,11 @@ function Policies({route,params={}}){
  h('section',{className:'order-filter-panel'},h('div',{className:'order-status-filters shop-status-filters'},[['','全部',rows.length],...STATUS.map(k=>[k,k,counts[k]||0])].map(([key,label,count])=>h(Button,{key,type:'text',className:(applied.status||'')===key?'active':'',onClick:()=>{setDraft(d=>({...d,status:key||undefined}));setApplied(d=>({...d,status:key||undefined}));setPage(1)}},label,h('span',{className:'order-status-count'},count)))),
  h('div',{className:'finance-filters order-filters policy-filters'},h(Input,{allowClear:true,value:draft.q||'',placeholder:'保单号/订单编号/产品名称/姓名/证件号',style:{width:310},onChange:e=>set('q',e.target.value),onPressEnter:query}),
 
- h(DatePicker.RangePicker,{placeholder:['出单日期','出单日期'],value:draft.issued||null,onChange:v=>set('issued',v),style:{width:227}}),
+ h(DatePicker.RangePicker,{...D.timestampRangeProps('出单日期'),value:draft.issued||null,onChange:v=>set('issued',v),style:{width:336}}),
  h(DatePicker.RangePicker,{placeholder:['起保日期','起保日期'],value:draft.start||null,onChange:v=>set('start',v),style:{width:227}}),h(Button,{type:'primary',onClick:query},'查询'),h(Button,{onClick:clear},'重置'))),
  h('section',{className:'finance-records order-records'},h(Table,{rowKey:'no',className:'finance-table order-table policy-table',size:'small',columns:cols,dataSource:filtered,scroll:{x:1142},locale:{emptyText:'暂无符合条件的保单'},pagination:{current:page,pageSize:size,total:filtered.length,showSizeChanger:true,pageSizeOptions:[10,20,50],showTotal:t=>'共 '+t+' 条',locale:{items_per_page:'条/页',prev_page:'上一页',next_page:'下一页'},onChange:(p,n)=>{setPage(p);setSize(n)}}})),
  localDetail&&h(PolicyDetail,{key:localDetail,no:localDetail,onClose:closeLocalDetail}),
- changeNo&&h(D.EndorsementDetail,{key:changeNo,no:changeNo,onClose:()=>setChangeNo(null),onPolicy:showPolicyFromRecord}),
+ changeNo&&h(D.EndorsementDetail,{key:changeNo,no:changeNo,onClose:()=>setChangeNo(null)}),
  exit&&h(D.PolicyExitModal,{no:exit.no,type:exit.type,onClose:()=>setExit(null),onComplete:finishExit}),
  route==='policy-exit'&&h(D.PolicyExitModal,{no:params.no,type:params.type,onClose:()=>params.from==='detail'?openDetail(params.no):closeDetail(),onComplete:no=>{if(params.from==='detail')openDetail(params.no);else closeDetail();setChangeNo(no)}}))
 }
@@ -128,7 +127,7 @@ function PolicyDetail({no,onClose=closeDetail,onOrder,onChange}){
  if(!r)return h(Modal,{title:'保单详情',open:true,onCancel:onClose,centered:true,footer:null},h(Result,{status:'warning',title:'保单不存在'}));
  const o=r.order,openChange=number=>{if(onChange?.(number)===true)return;setChangeNo(number)};
  const policyFile=r.attachmentAvailable?h(Button,{type:'link',className:'finance-link order-inline-link',onClick:()=>downloadPolicy(r)},'电子保单.pdf'):h(Tooltip,{title:'暂无保单附件'},h('span',{className:'policy-no-attachment'},'暂无保单附件'));
- const summary=h('div',{className:'policy-review-summary'},h('div',{className:'policy-summary-number'},h('span',{className:'policy-summary-label'},'保单号'),h(D.CopyNumber,{value:r.no,label:'保单号'})),h('div',{className:'policy-summary-state'},tag(r),h(SmallState,{r,onOpen:openChange})));
+ const summary=h('div',{className:'policy-review-summary fund-detail-head'},h('div',{className:'policy-summary-number'},h('span',{className:'policy-summary-label'},'保单号'),h(D.CopyNumber,{value:r.no,label:'保单号'})),h('div',{className:'policy-summary-state'},tag(r),h(SmallState,{r,onOpen:openChange})));
  const basic=h(section,{title:'保单信息'},h(D.OrderCompactGrid,{fields:[
  ['保险产品',pname(o)],['保障方案',plan(o)],['承保公司',o.companyName||product(o)?.company],['保单形式',r.individual?'个单':'团单'],
  ['保障期限',o.start+' 至 '+o.end+'（'+(o.days||dayjs(o.end).diff(dayjs(o.start),'day')+1)+' 天）'],['投保份数',o.copies+' 份'],

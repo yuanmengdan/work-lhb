@@ -300,9 +300,22 @@
 .shop-order-detail .ant-collapse-ghost>.ant-collapse-item>.ant-collapse-header{padding-inline:0;font-size:13px;color:#4c68c2;font-weight:500}
 .shop-order-detail .ant-collapse-ghost>.ant-collapse-item>.ant-collapse-content>.ant-collapse-content-box{padding-inline:0}
 .tx-signed-amount{color:#343b47;font-variant-numeric:tabular-nums}
-.fund-detail-summary{display:flex;align-items:center;justify-content:space-between;padding:5px 0 18px;margin:3px 0 17px;border-bottom:1px solid #ecedf1}
-.fund-detail-caption{display:block;color:#778190;font-size:12px;margin-bottom:7px}
-.fund-detail-amount{font-size:25px;font-weight:600;color:#303847;line-height:1.2;display:block}
+.fund-detail-head{margin:2px 0 16px;padding:3px 0 12px;border-bottom:1px solid #ecedf1}
+.fund-detail-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+.fund-detail-summary.ledger-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;align-items:start}
+.ledger-summary .fund-summary-cell{padding:0 16px;border-left:1px solid #edf0f3;min-width:0}
+.ledger-summary .fund-summary-cell:first-child{padding-left:0;border-left:0}
+.ledger-summary .fund-summary-cell:last-child{padding-right:0}
+.fund-detail-caption{display:block;color:#778190;font-size:12px;line-height:18px;margin:0}
+.fund-detail-amount{font-size:18px;font-weight:500;color:#303847;line-height:1.35;display:block;font-variant-numeric:tabular-nums;margin-top:3px}
+.fund-summary-cell.primary .fund-detail-amount{font-size:20px;font-weight:600}
+.tx-summary .fund-summary-cell,.fund-summary-state{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.tx-summary .fund-detail-amount{margin:0}
+.fund-detail-reason{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;column-gap:10px;margin-top:10px;line-height:1.6;font-size:12px}
+.fund-detail-reason-label{color:#778190}
+.fund-detail-reason-text{color:#4e5764;overflow-wrap:anywhere}
+.fund-detail-support{color:#677180;margin-left:8px}
+@media(max-width:520px){.fund-detail-summary.ledger-summary{grid-template-columns:1fr;gap:8px}.ledger-summary .fund-summary-cell{display:flex;align-items:center;justify-content:space-between;border:0;padding:0;gap:8px}.ledger-summary .fund-detail-amount{margin:0}.tx-summary{align-items:flex-start}.fund-detail-reason{grid-template-columns:1fr;row-gap:3px}}
 .fund-detail-modal .ant-descriptions-item-label{white-space:nowrap;color:#7d8795}
 .fund-detail-modal .ant-descriptions-item-content{color:#343b47;overflow-wrap:anywhere}
 .fund-detail-modal .ant-descriptions-item{padding-bottom:13px!important}
@@ -353,11 +366,11 @@
 .order-detail-modal .order-modal-transactions .ant-collapse-body{padding-inline:0}
 .order-detail-modal .ant-modal-footer{margin-top:15px;padding-top:12px;border-top:1px solid #edf0f3}
 .freeze-detail-modal .ant-modal-body{padding-top:3px}
-.freeze-detail-modal .freeze-summary{margin-bottom:14px}
+.freeze-detail-modal .freeze-summary{display:flex;align-items:baseline;gap:10px;margin:2px 0 12px;padding:0 0 10px;border-bottom:1px solid #edf0f3}.freeze-detail-modal .freeze-summary strong{font-size:19px;font-weight:600;line-height:1.4}
 .freeze-detail-modal .ant-table-cell{text-align:left!important}
 .fund-detail-modal .ant-modal-body .ant-descriptions{margin-bottom:0}
 .fund-detail-modal .ant-modal-body .ant-descriptions-row:last-child .ant-descriptions-item{padding-bottom:0!important}
-.fund-detail-modal .finance-detail-alert{margin-top:15px}
+
 @media(max-width:1100px){.finance-header .header-actions{gap:5px}.header-balance.ant-btn .balance-label,.header-balance.ant-btn strong{font-size:12px}.header-action-divider{margin:0 1px}}
 @media(max-width:820px){.header-balance.ant-btn{gap:2px;padding-inline:3px}.order-modal-summary{flex-wrap:wrap}.order-modal-amount{margin-left:auto}}
 .order-detail-modal .order-modal-transactions{margin-top:-8px;margin-bottom:13px;border-bottom:1px solid #edf0f3;padding-bottom:7px}
@@ -541,18 +554,32 @@
 .endorse-no-cell{min-width:0;width:100%;max-width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .endorse-example{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:11px;line-height:16px;max-height:32px;color:#778191;min-width:0;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;overflow:hidden;text-overflow:ellipsis}
 .endorsement-list-page .order-table .finance-amount{color:inherit;font-weight:400}
-.endorse-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0 0 16px;background:#f7f8fc;border:1px solid #e8ebf1;border-radius:5px;padding:12px 16px}
-.endorse-summary-metric{min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 16px;border-right:1px solid #e6e9f0}
-.endorse-summary-metric:first-child{padding-left:0}.endorse-summary-metric:last-child{border:0}
+.endorse-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:2px 0 16px;background:transparent;border:0;border-bottom:1px solid #ecedf1;border-radius:0;padding:3px 0 12px}
+.endorse-summary-metric{min-width:0;display:flex;flex-direction:column;gap:3px;padding:0 16px;border-right:1px solid #edf0f3}
+.endorse-summary-metric:first-child{padding-left:0}.endorse-summary-metric:last-child{border:0;padding-right:0}
 .endorse-summary-label{font-size:12px;color:#7c8492;line-height:18px}
 .endorse-summary-value{display:flex;gap:7px;align-items:center;min-height:24px;flex-wrap:wrap;line-height:24px}
 .endorse-summary-value .order-status.ant-tag{font-size:13px;line-height:22px;padding-inline:8px}
 .endorse-summary-value .ant-tag-default{border:1px solid #d5dae3;background:#fff}
-.endorse-summary-amount{font-size:15px;font-weight:600;color:#4c68c2;font-variant-numeric:tabular-nums;line-height:24px}
+.endorse-summary-amount{font-size:18px;font-weight:600;color:#303847;font-variant-numeric:tabular-nums;line-height:24px}
 .endorse-refund-summary.compact{background:none;border:0;padding:0 0 4px;margin:0 0 8px;gap:24px}
 .endorse-tx-state{display:flex;align-items:flex-start;flex-direction:column;gap:3px;min-width:0}
 .endorse-tx-state .ant-tag{margin:0}
 .endorse-tx-reason{display:block;color:#7d8694;font-size:11px;line-height:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.endorse-fund-error{display:flex;align-items:center;gap:6px;font-size:12px;color:#677384;margin:0 0 8px}
-@media(max-width:560px){.endorse-summary{padding:10px}.endorse-summary-metric{padding-inline:8px}.endorse-summary-value .order-card-note{white-space:normal}}
+.endorse-fund-error{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px;font-size:12px;line-height:20px;color:#677384;margin:0 0 8px}
+.endorse-fund-error-label{color:#cf5151}
+.endorse-fund-error:last-child{margin-bottom:0}
+.endorse-detail-fields .ant-col{min-width:0}
+.endorse-detail-field{display:flex;align-items:flex-start;gap:7px;min-width:0;min-height:22px;line-height:22px;font-size:13px}
+.endorse-field-label{flex:none;color:#858c98;white-space:nowrap}
+.endorse-field-value{flex:1;min-width:0;display:flex;align-items:center;line-height:22px;color:#343c49;overflow:hidden}
+.endorse-field-value .order-clip-text{flex:1;min-width:0}
+.endorse-field-value .finance-link{height:22px;line-height:22px}
+.endorse-field-value .copy-number{min-width:0}
+.endorse-detail-field-long .endorse-field-value{white-space:normal;overflow:visible}
+.endorse-field-long-text{overflow-wrap:anywhere}
+.endorse-empty-fund{line-height:20px}
+@media(max-width:560px){.endorse-summary{padding:3px 0 12px}.endorse-summary-metric{padding-inline:8px}.endorse-summary-value .order-card-note{white-space:normal}}
 .endorse-summary-value .endorse-neutral-tag{border-color:#d5dae3;background:#fff}
+
+.finance-records:not(.order-records) .finance-table .ant-table-cell-fix-right .ant-btn:not(.copy-number-button){height:26px;line-height:24px;padding:0 8px!important;font-size:12px}
