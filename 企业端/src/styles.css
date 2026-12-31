@@ -583,3 +583,6 @@
 .endorse-summary-value .endorse-neutral-tag{border-color:#d5dae3;background:#fff}
 
 .finance-records:not(.order-records) .finance-table .ant-table-cell-fix-right .ant-btn:not(.copy-number-button){height:26px;line-height:24px;padding:0 8px!important;font-size:12px}
+
+/* Batch endorsement: keep carrier feedback next to the affected row. */
+.insured-batch-row-issue{grid-column:2/-2;margin-top:0;padding-bottom:2px}
